@@ -6398,9 +6398,11 @@ app.delete('/api/admin/products/:id', checkAuthSession, checkAdminRole, async (r
     }
 });
 
+
 app.post('/api/admin/generate-notif-ai', checkAuthSession, checkAdminRole, async (req, res) => {
     try {
         const { entityType, data } = req.body || {};
+
         if (!entityType || !data) {
             return res.status(400).json({
                 success: false,
@@ -6409,62 +6411,134 @@ app.post('/api/admin/generate-notif-ai', checkAuthSession, checkAdminRole, async
         }
 
         const isProduct = entityType === 'product';
-        const formatRp = (val) => 'Rp ' + Number(val || 0).toLocaleString('id-ID');
 
-        // Susun ringkasan data produk / voucher untuk prompt Gemini
-        let contextSummary = '';
-        if (isProduct) {
-            const variants = Array.isArray(data.variants) ? data.variants : [];
-            const variantText = variants.length > 0
-                ? variants.map(v => `${v.name}: ${formatRp(v.harga_diskon > 0 ? v.harga_diskon : v.harga)} (Stok ${v.stok})`).join(', ')
-                : `Harga: ${formatRp(data.harga_diskon > 0 ? data.harga_diskon : data.harga)} (Stok ${data.stok || 0})`;
-
-            contextSummary = [
-                `Jenis: Produk Baru di ARULZXD STORE`,
-                `Nama Produk: ${data.nama || '-'}`,
-                `Kategori: ${data.kategori || '-'}`,
-                `Badge: ${data.badge || '-'}`,
-                `Detail Harga & Varian: ${variantText}`,
-                `Deskripsi: ${data.deskripsi || '-'}`
-            ].join('\n');
-        } else {
-            const isPercent = data.type === 'percentage' || data.type === 'percent';
-            const discLabel = isPercent ? `${Number(data.discount || 0)}%` : formatRp(data.discount || 0);
-            contextSummary = [
-                `Jenis: Kode Voucher Promo Baru di ARULZXD STORE`,
-                `Kode Voucher: ${data.code || '-'}`,
-                `Besar Diskon: ${discLabel}`,
-                `Kuota Pemakaian: ${data.usageLimit || 0} pengguna`,
-                `Masa Berlaku: ${data.expiredReadable || data.expiredAt || '-'}`
-            ].join('\n');
+        if (!isProduct && entityType !== 'voucher') {
+            return res.status(400).json({
+                success: false,
+                message: 'Jenis konten tidak valid.'
+            });
         }
 
-        // Susun fallback otomatis jika GEMINI_API_KEY tidak tersedia
+        const formatRp = (value) =>
+            'Rp ' + Number(value || 0).toLocaleString('id-ID');
+
+        // DATA PRODUK / VOUCHER
+        let contextSummary = '';
+
+        if (isProduct) {
+            const variants = Array.isArray(data.variants)
+                ? data.variants
+                : [];
+
+            const variantText = variants.length
+                ? variants.map(v =>
+                    `${v.name}: ${formatRp(
+                        v.harga_diskon > 0
+                            ? v.harga_diskon
+                            : v.harga
+                    )}, stok ${v.stok}`
+                ).join('\n')
+                : `Harga: ${formatRp(
+                    data.harga_diskon > 0
+                        ? data.harga_diskon
+                        : data.harga
+                )}\nStok: ${data.stok || 0}`;
+
+            contextSummary = [
+                'Jenis: Produk baru ARULZXD STORE',
+                `Nama: ${data.nama || '-'}`,
+                `Kategori Produk: ${data.kategori || '-'}`,
+                `Badge: ${data.badge || '-'}`,
+                `Harga dan Varian:\n${variantText}`,
+                `Deskripsi: ${data.deskripsi || '-'}`,
+                `Jumlah Terjual: ${data.terjual || 0}`
+            ].join('\n\n');
+
+        } else {
+            const isPercent =
+                data.type === 'percentage' ||
+                data.type === 'percent';
+
+            const discount = isPercent
+                ? `${Number(data.discount || 0)}%`
+                : formatRp(data.discount);
+
+            contextSummary = [
+                'Jenis: Voucher promosi baru',
+                `Kode Voucher: ${data.code || '-'}`,
+                `Diskon: ${discount}`,
+                `Kuota: ${data.usageLimit || 0} pengguna`,
+                `Berlaku Sampai: ${
+                    data.expiredReadable ||
+                    data.expiredAt ||
+                    '-'
+                }`
+            ].join('\n\n');
+        }
+
+        // FALLBACK JIKA GEMINI TIDAK TERSEDIA
         const buildFallbackDraft = () => {
             if (isProduct) {
-                const variants = Array.isArray(data.variants) ? data.variants : [];
-                const priceInfo = variants.length > 0
-                    ? `mulai ${formatRp(Math.min(...variants.map(v => Number(v.harga_diskon > 0 ? v.harga_diskon : v.harga || 0))))}`
-                    : formatRp(data.harga_diskon > 0 ? data.harga_diskon : data.harga || 0);
+                const variants = Array.isArray(data.variants)
+                    ? data.variants
+                    : [];
+
+                const priceInfo = variants.length
+                    ? `mulai dari ${formatRp(
+                        Math.min(...variants.map(v =>
+                            Number(
+                                v.harga_diskon > 0
+                                    ? v.harga_diskon
+                                    : v.harga || 0
+                            )
+                        ))
+                    )}`
+                    : formatRp(
+                        data.harga_diskon > 0
+                            ? data.harga_diskon
+                            : data.harga
+                    );
+
                 return {
-                    title: `🔥 Rilis Baru: ${data.nama} Kini Tersedia di Store!`,
+                    title: `🔥 Produk Baru Hadir: ${data.nama}!`,
                     type: 'promo',
                     link: '/store',
-                    message: `Halo Sobat ARULZXD STORE! Produk baru "${data.nama}" kategori ${data.kategori} sudah resmi hadir dengan harga ${priceInfo}. Stok terbatas, yuk segera amankan pesananmu sekarang sebelum kehabisan!`
+                    message:
+                        `Halo Sobat ArulzXD Store!\n\n` +
+                        `Kami menghadirkan produk baru ` +
+                        `"${data.nama}" dari kategori ${data.kategori}. ` +
+                        `Produk ini tersedia dengan harga ${priceInfo}.\n\n` +
+                        `Kunjungi halaman toko untuk melihat detail, ` +
+                        `pilihan varian, dan ketersediaan produk.\n\n` +
+                        `Pesan sekarang melalui ArulzXD Store!`
                 };
+
             } else {
-                const isPercent = data.type === 'percentage' || data.type === 'percent';
-                const discLabel = isPercent ? `${Number(data.discount || 0)}%` : formatRp(data.discount || 0);
+                const isPercent =
+                    data.type === 'percentage' ||
+                    data.type === 'percent';
+
+                const discount = isPercent
+                    ? `${Number(data.discount || 0)}%`
+                    : formatRp(data.discount);
+
                 return {
-                    title: `🎟️ Promo Spesial! Klaim Voucher ${data.code} Diskon ${discLabel}`,
+                    title: `🎁 Voucher Spesial: Diskon ${discount}!`,
                     type: 'promo',
                     link: '/store',
-                    message: `Kabar gembira buat kamu! Gunakan kode voucher "${data.code}" saat checkout di ARULZXD STORE untuk hemat ${discLabel}. Kuota terbatas hanya ${data.usageLimit} kali pemakaian (${data.expiredReadable || 'segera sebelum berakhir'})!`
+                    message:
+                        `Ada penawaran spesial untuk kamu!\n\n` +
+                        `Gunakan kode voucher "${data.code}" ` +
+                        `saat checkout untuk mendapatkan diskon ${discount}.\n\n` +
+                        `Kuota penggunaan: ${data.usageLimit || 0} kali.\n` +
+                        `Masa berlaku: ${data.expiredReadable || data.expiredAt || 'Periksa ketentuan voucher'}.\n\n` +
+                        `Segera gunakan voucher sebelum kesempatan berakhir!`
                 };
             }
         };
 
         const geminiApiKey = process.env.GEMINI_API_KEY;
+
         if (!geminiApiKey) {
             return res.json({
                 success: true,
@@ -6473,27 +6547,102 @@ app.post('/api/admin/generate-notif-ai', checkAuthSession, checkAdminRole, async
             });
         }
 
-        const promptText = `Kamu adalah copywriter promosi e-commerce digital "ARULZXD STORE" (shoparulzxd.biz.id).
-Berdasarkan data ${isProduct ? 'produk baru' : 'kode voucher promo baru'} berikut:
+        // PROMPT AI PROFESIONAL
+        const promptText = `
+Kamu adalah Senior Copywriter dan Marketing Communication
+untuk ARULZXD STORE (shoparulzxd.biz.id).
+
+Buat notifikasi profesional berdasarkan data berikut:
+
 ${contextSummary}
 
-Buatkan draft pengumuman notifikasi aplikasi & broadcast Telegram/Email dalam Bahasa Indonesia yang menarik, jelas, persuasif, tidak berlebihan, dan langsung mengajak user bertransaksi di toko.
-Balas HANYA dalam format JSON valid tanpa markdown codeblock dengan struktur persis:
+TUJUAN:
+Menghasilkan notifikasi yang layak dikirim melalui:
+1. Notifikasi website.
+2. Email pelanggan.
+3. Telegram pelanggan.
+
+STANDAR PENULISAN:
+
+1. Gunakan Bahasa Indonesia yang profesional,
+   natural, komunikatif, dan mudah dipahami.
+
+2. Jangan membuat kalimat terlalu pendek atau terlalu
+   sederhana seperti notifikasi template biasa.
+
+3. Judul harus menarik, spesifik, dan maksimal
+   65 karakter.
+
+4. Gunakan maksimal satu emoji yang relevan pada judul.
+
+5. Isi pesan harus memiliki struktur:
+   - Pembuka yang menarik.
+   - Informasi utama.
+   - Detail penting sesuai data.
+   - Ajakan atau tindakan yang perlu dilakukan.
+
+6. Gunakan paragraf yang rapi agar mudah dibaca
+   di website, email, dan Telegram.
+
+7. Jangan mengarang harga, diskon, stok, kode,
+   tanggal, atau ketentuan yang tidak tersedia.
+
+8. Hindari kata-kata berlebihan, klaim palsu,
+   dan urgensi yang tidak didukung data.
+
+PENYESUAIAN KATEGORI NOTIFIKASI:
+
+- promo:
+  Penawaran produk, diskon, voucher, produk baru,
+  keuntungan, kode promo, dan masa berlaku.
+
+- info:
+  Pengumuman umum, informasi toko, layanan baru,
+  pemberitahuan, dan informasi penting.
+
+- transaksi:
+  Status pesanan, pembayaran, deposit,
+  konfirmasi, dan informasi pembelian.
+
+- sistem:
+  Pemeliharaan website, gangguan layanan,
+  pembaruan sistem, keamanan, dan perubahan fitur.
+
+PILIH KATEGORI YANG PALING SESUAI DENGAN ISI.
+Untuk voucher, gunakan kategori promo.
+Untuk produk baru, gunakan promo jika ada penawaran,
+atau info jika hanya pengumuman produk.
+
+FORMAT OUTPUT:
+Balas HANYA JSON valid tanpa markdown.
+
 {
-  "title": "Judul notifikasi singkat maksimal 65 karakter dengan 1 emoji relevan di awal",
+  "title": "Judul profesional dengan emoji",
   "type": "promo",
   "link": "/store",
-  "message": "Isi pesan notifikasi 2 sampai 3 kalimat padat dan informatif"
-}`;
+  "message": "Pesan lengkap dan profesional"
+}
 
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+Pastikan type hanya salah satu:
+info, promo, transaksi, sistem.
+`;
+
+        const geminiUrl =
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+
         const aiResponse = await fetch(geminiUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json'
+            },
             body: JSON.stringify({
-                contents: [{ parts: [{ text: promptText }] }],
+                contents: [{
+                    parts: [{
+                        text: promptText
+                    }]
+                }],
                 generationConfig: {
-                    temperature: 0.7,
+                    temperature: 0.65,
                     responseMimeType: 'application/json'
                 }
             })
@@ -6501,7 +6650,13 @@ Balas HANYA dalam format JSON valid tanpa markdown codeblock dengan struktur per
 
         if (!aiResponse.ok) {
             const errText = await aiResponse.text();
-            console.warn('Gemini API Warning:', aiResponse.status, errText);
+
+            console.warn(
+                'Gemini API Warning:',
+                aiResponse.status,
+                errText
+            );
+
             return res.json({
                 success: true,
                 source: 'fallback',
@@ -6510,33 +6665,64 @@ Balas HANYA dalam format JSON valid tanpa markdown codeblock dengan struktur per
         }
 
         const aiJson = await aiResponse.json();
-        const rawText = aiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleanedJsonStr = rawText.replace(/```json|```/gi, '').trim();
+
+        const rawText =
+            aiJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+
+        const cleanedJsonStr = rawText
+            .replace(/```json|```/gi, '')
+            .trim();
+
         const parsedDraft = JSON.parse(cleanedJsonStr);
 
-        const validTypes = ['info', 'promo', 'transaksi', 'sistem'];
-        const safeType = validTypes.includes(String(parsedDraft.type || '').toLowerCase())
+        const validTypes = [
+            'info',
+            'promo',
+            'transaksi',
+            'sistem'
+        ];
+
+        const safeType = validTypes.includes(
+            String(parsedDraft.type || '').toLowerCase()
+        )
             ? String(parsedDraft.type).toLowerCase()
             : 'promo';
+
+        const fallback = buildFallbackDraft();
 
         return res.json({
             success: true,
             source: 'gemini',
             draft: {
-                title: String(parsedDraft.title || buildFallbackDraft().title).trim(),
+                title: String(
+                    parsedDraft.title || fallback.title
+                ).trim().slice(0, 120),
+
                 type: safeType,
-                link: String(parsedDraft.link || '/store').trim(),
-                message: String(parsedDraft.message || buildFallbackDraft().message).trim()
+
+                link: String(
+                    parsedDraft.link || fallback.link
+                ).trim(),
+
+                message: String(
+                    parsedDraft.message || fallback.message
+                ).trim().slice(0, 1500)
             }
         });
+
     } catch (error) {
-        console.error('Error POST /api/admin/generate-notif-ai:', error);
+        console.error(
+            'Error POST /api/admin/generate-notif-ai:',
+            error
+        );
+
         return res.status(500).json({
             success: false,
             message: 'Gagal memproses generator notifikasi AI.'
         });
     }
 });
+
 // ============================================================
 // 11. START SERVER
 // ============================================================
