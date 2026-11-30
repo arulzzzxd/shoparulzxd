@@ -162,15 +162,15 @@ app.use(express.static(path.join(__dirname), {
     lastModified: true,
     maxAge: '1d',
     setHeaders(res, filePath) {
-        const normalized = String(filePath).replace(/\\\\/g, '/').toLowerCase();
+        const normalized = String(filePath).replace(/\\/g, '/').toLowerCase();
         // HTML selalu divalidasi ulang agar perubahan halaman cepat terlihat.
-        if (/\\.html?$/.test(normalized)) {
+        if (/\.html?$/.test(normalized)) {
             res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
             return;
         }
 
         // File sensitif dan konfigurasi tidak boleh disimpan browser/CDN.
-        if (/(^|\\/)(?:\\.env(?:\\..*)?|package(?:-lock)?\\.json|index\\.js|vercel\\.json|\\.gitignore)$/.test(normalized)) {
+        if (/(^|\/)(?:\.env(?:\..*)?|package(?:-lock)?\.json|index\.js|vercel\.json|\.gitignore)$/.test(normalized)) {
             res.setHeader('Cache-Control', 'no-store');
             return;
         }
