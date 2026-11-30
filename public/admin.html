@@ -426,9 +426,16 @@
                         <input type="text" id="addNotifLink" placeholder="Contoh: /store atau https://www.shoparulzxd.biz.id/store" class="w-full bg-neoBg border-[2.5px] border-black px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:bg-white shadow-[3px_3px_0px_#000]">
                     </div>
 
+                    <div class="rounded-none border-[2.5px] border-black bg-neoBg p-3 flex items-start gap-3">
+                        <span class="w-9 h-9 shrink-0 bg-neoYellow border-2 border-black flex items-center justify-center"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                        <div>
+                            <p class="text-[11px] font-cyber font-extrabold uppercase">Panduan isi notifikasi profesional</p>
+                            <p class="text-[10px] font-bold text-slate-700 leading-relaxed mt-1">Sesuaikan isi dengan kategori: Info untuk pengumuman, Promo untuk penawaran dan masa berlaku, Transaksi untuk status pesanan/pembayaran, Sistem untuk pemeliharaan atau perubahan layanan. Sertakan detail penting dan tindakan yang perlu dilakukan pengguna.</p>
+                        </div>
+                    </div>
                     <div>
                         <label for="addNotifMessage" class="block font-cyber font-extrabold text-xs uppercase mb-1.5">Isi Pesan Notifikasi *</label>
-                        <textarea id="addNotifMessage" required rows="4" placeholder="Tuliskan detail pengumuman atau notifikasi untuk user..." class="w-full bg-neoBg border-[2.5px] border-black px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:bg-white shadow-[3px_3px_0px_#000]"></textarea>
+                        <textarea id="addNotifMessage" required rows="6" maxlength="1500" placeholder="Tulis pembuka yang jelas, informasi utama, detail atau ketentuan, lalu tindakan yang perlu dilakukan pengguna..." class="w-full bg-neoBg border-[2.5px] border-black px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:bg-white shadow-[3px_3px_0px_#000]"></textarea>
                     </div>
 
                     <button type="submit" id="btnSubmitAddNotif" class="w-full neo-btn bg-neoGreen text-black font-cyber font-extrabold py-3.5 px-5 text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2">
@@ -535,9 +542,13 @@
                             <input type="text" id="editNotifLink" placeholder="/store atau https://..." class="w-full bg-neoBg border-[2.5px] border-black px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:bg-white shadow-[3px_3px_0px_#000]">
                         </div>
 
+                        <div class="rounded-none border-2 border-black bg-neoBg p-3">
+                            <p class="text-[10px] font-cyber font-extrabold uppercase"><i class="fa-solid fa-circle-check mr-1"></i> Pastikan isi sesuai kategori</p>
+                            <p class="text-[10px] font-bold text-slate-700 leading-relaxed mt-1">Promo: manfaat, kode/ketentuan, dan periode. Transaksi: nomor pesanan, status, nominal, atau langkah berikutnya. Sistem: dampak, waktu, dan solusi. Info: konteks dan pengumuman utama.</p>
+                        </div>
                         <div>
                             <label for="editNotifMessage" class="block font-cyber font-extrabold text-xs uppercase mb-1.5">Isi Pesan Notifikasi *</label>
-                            <textarea id="editNotifMessage" required rows="4" placeholder="Isi lengkap notifikasi..." class="w-full bg-neoBg border-[2.5px] border-black px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:bg-white shadow-[3px_3px_0px_#000]"></textarea>
+                            <textarea id="editNotifMessage" required rows="6" maxlength="1500" placeholder="Tulis informasi secara runtut, spesifik, dan mudah dipahami..." class="w-full bg-neoBg border-[2.5px] border-black px-3.5 py-2.5 text-xs font-bold focus:outline-none focus:bg-white shadow-[3px_3px_0px_#000]"></textarea>
                         </div>
 
                         <div class="space-y-2">
@@ -705,6 +716,18 @@
                                 </div>
 
                                 <div id="variantRowsContainer" class="space-y-3"></div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="prodSoldInput" class="block font-cyber font-extrabold text-[11px] uppercase mb-1">Jumlah Terjual</label>
+                                <input type="number" id="prodSoldInput" min="0" step="1" value="0" inputmode="numeric" placeholder="0" class="w-full bg-white border-2 border-black px-3 py-2 text-xs font-mono font-bold shadow-[3px_3px_0px_#000]">
+                                <p class="mt-1 text-[10px] font-bold text-slate-600">Isi total penjualan awal atau koreksi angka terjual. Nilai ini tidak mengubah stok.</p>
+                            </div>
+                            <div class="bg-neoYellow/40 border-2 border-black p-3 flex items-center gap-3">
+                                <i class="fa-solid fa-chart-line text-xl"></i>
+                                <p class="text-[10px] font-bold leading-relaxed">Angka terjual ditampilkan sebagai statistik produk. Untuk produk dengan varian, angka ini tetap menjadi total penjualan seluruh varian.</p>
                             </div>
                         </div>
 
@@ -2581,6 +2604,7 @@
                 harga,
                 harga_diskon,
                 stok,
+                terjual: Math.max(0, Math.floor(Number(document.getElementById('prodSoldInput').value || 0))),
                 variantGroup: hasVariants ? (document.getElementById('prodVariantGroupName').value.trim() || 'Varian') : '',
                 variants: hasVariants ? variantsPayload : []
             };
@@ -2630,6 +2654,7 @@
             document.getElementById('prodGalleryInput').value = imagesArr.slice(1).join('\n');
             document.getElementById('prodDescInput').value = p.deskripsi || p.description || '';
             document.getElementById('prodDownloadUrlInput').value = p.link || p.downloadUrl || '';
+            document.getElementById('prodSoldInput').value = Math.max(0, Number(p.terjual ?? p.sold ?? 0));
 
             const hasVariants = variantsArr.length > 0;
             document.getElementById('prodEnableVariants').checked = hasVariants;
@@ -2701,8 +2726,10 @@
                                 </div>
                                 <div class="text-xs font-cyber font-extrabold text-black truncate">${name}</div>
                                 <div class="text-[11px] font-mono font-bold text-slate-700">
-                                    Harga: ${disc > 0 ? `<span class="line-through text-slate-400">${formatRupiah(price)}</span> <span class="text-emerald-700">${formatRupiah(disc)}</span>` : formatRupiah(price)}
+                                    Terjual: ${Number(p.terjual ?? p.sold ?? 0).toLocaleString('id-ID')}
+                                    &bull; Harga: ${disc > 0 ? `<span class="line-through text-slate-400">${formatRupiah(price)}</span> <span class="text-emerald-700">${formatRupiah(disc)}</span>` : formatRupiah(price)}
                                     &bull; Stok: ${stock}
+                                    &bull; Terjual: ${Number(p.terjual ?? p.sold ?? 0).toLocaleString('id-ID')}
                                 </div>
                             </div>
                         </div>
