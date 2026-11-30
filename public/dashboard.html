@@ -490,17 +490,17 @@
                             </span>
                         </div>
                         <p id="tradingSubtitle" class="text-xs font-bold text-black/80 mt-0.5">
-                            Grafik transaksi 1 Hari terakhir (interval 30 menit WIB)
+                            Grafik seluruh riwayat transaksi dari awal hingga sekarang (WIB)
                         </p>
                     </div>
                 </div>
 
                 <!-- Tombol Segmented Timeframe -->
                 <div class="tf-group self-start sm:self-auto" role="group" aria-label="Pilih Rentang Waktu">
-                    <button id="btnTf1d" type="button" onclick="setTradingRange('1d')" class="tf-tab active">1 Hari</button>
+                    <button id="btnTf1d" type="button" onclick="setTradingRange('1d')" class="tf-tab">1 Hari</button>
                     <button id="btnTf7d" type="button" onclick="setTradingRange('7d')" class="tf-tab">7 Hari</button>
                     <button id="btnTf1m" type="button" onclick="setTradingRange('1m')" class="tf-tab">1 Bulan</button>
-                    <button id="btnTfall" type="button" onclick="setTradingRange('all')" class="tf-tab">Semua</button>
+                    <button id="btnTfall" type="button" onclick="setTradingRange('all')" class="tf-tab active">Semua</button>
                 </div>
             </div>
 
@@ -1040,7 +1040,7 @@
         }
 
         let isInitialLoad = true;
-        let activeTradingRange = '1d';
+        let activeTradingRange = 'all';
         let cachedTradingSeries = { '1d': [], '7d': [], '1m': [], 'all': [] };
         let hoverCandleIndex = -1;
 
