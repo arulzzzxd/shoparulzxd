@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#FFDF4F">
@@ -386,6 +391,23 @@
             z-index: 99985 !important;
         }
     </style>
+
+    <style id="arulzxd-performance-guards">
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+        @media (hover: none) {
+            .neo-card-sm:hover, .neo-btn:hover, .neo-btn-rect:hover,
+            .neo-rect:hover, .neo-box:hover, .neo-subcard:hover {
+                transform: none;
+            }
+        }
+    </style>
 </head>
 <body class="font-sans antialiased text-black min-h-screen pb-36 selection:bg-neoYellow selection:text-black">
 
@@ -563,7 +585,7 @@
 
                     <div class="relative w-full sm:w-52 aspect-video rounded-none overflow-hidden bg-white border-[2.5px] border-black flex-shrink-0 group cursor-pointer" id="modalProductCarousel">
                         <div class="flex w-full h-full transition-transform duration-300 ease-out" id="modalCarouselTrack">
-                            <img id="detailImg" src="" class="w-full h-full object-contain bg-white flex-shrink-0">
+                            <img id="detailImg" src="" class="w-full h-full object-contain bg-white flex-shrink-0" loading="eager" fetchpriority="high" decoding="async">
                         </div>
 
                         <span class="absolute top-1.5 right-1.5 bg-neoYellow border-2 border-black text-black text-[10px] p-1 rounded-none font-black pointer-events-none shadow-[1.5px_1.5px_0px_#000]">
@@ -649,7 +671,7 @@
 
         <div class="flex items-center justify-between text-white z-20" onclick="event.stopPropagation()">
             <div class="flex items-center gap-3">
-                <img id="lightboxUserAvatar" src="" class="w-10 h-10 rounded-none object-cover border-2 border-white">
+                <img id="lightboxUserAvatar" src="" class="w-10 h-10 rounded-none object-cover border-2 border-white" loading="lazy" decoding="async">
                 <div>
                     <h5 id="lightboxUserName" class="text-xs font-extrabold text-white font-cyber"></h5>
                     <div id="lightboxUserRating" class="flex items-center gap-1"></div>
@@ -662,7 +684,7 @@
 
         <div class="relative flex-1 flex items-center justify-center overflow-hidden my-2" id="lightboxSwipeArea" onclick="event.stopPropagation()">
             <div class="max-w-4xl max-h-[80vh] w-full flex items-center justify-center p-2">
-                <img id="lightboxImage" src="" class="hidden max-w-full max-h-[80vh] rounded-none object-contain border-[3px] border-black bg-white shadow-[6px_6px_0px_#000]">
+                <img id="lightboxImage" src="" class="hidden max-w-full max-h-[80vh] rounded-none object-contain border-[3px] border-black bg-white shadow-[6px_6px_0px_#000]" loading="lazy" decoding="async">
 
                 <div id="videoWrapper" class="video-container hidden max-w-full max-h-[80vh] rounded-none overflow-hidden border-[3px] border-black bg-black shadow-[6px_6px_0px_#000]" onclick="toggleVideoPlayPause()">
                     <video id="lightboxVideo" loop playsinline webkit-playsinline preload="auto" class="w-full h-full max-h-[80vh] object-contain"></video>
@@ -696,7 +718,7 @@
 
         <div class="relative flex-1 flex items-center justify-center overflow-hidden my-2" id="zoomSwipeArea" onclick="event.stopPropagation()">
             <div class="max-w-4xl max-h-[78vh] w-full flex items-center justify-center p-2 overflow-hidden">
-                <img id="zoomImageElement" src="" draggable="false" class="max-w-full max-h-[78vh] rounded-none object-contain border-[3px] border-black bg-white shadow-[6px_6px_0px_#000] transition-transform duration-200 ease-out">
+                <img id="zoomImageElement" src="" draggable="false" class="max-w-full max-h-[78vh] rounded-none object-contain border-[3px] border-black bg-white shadow-[6px_6px_0px_#000] transition-transform duration-200 ease-out" loading="lazy" decoding="async">
             </div>
         </div>
 
@@ -728,7 +750,7 @@
                     </div>
 
                     <div class="neo-box p-3 rounded-none bg-neoCyan flex items-center gap-3">
-                        <img id="modalProductImage" src="" class="w-16 h-10 rounded-none object-contain border-2 border-black bg-white flex-shrink-0">
+                        <img id="modalProductImage" src="" class="w-16 h-10 rounded-none object-contain border-2 border-black bg-white flex-shrink-0" loading="lazy" decoding="async">
                         <div class="overflow-hidden flex-1">
                             <p id="modalProductName" class="text-xs font-extrabold font-cyber truncate"></p>
                             <div class="flex items-center justify-between mt-1">
@@ -1755,7 +1777,7 @@
                 const isVideo = media.type === 'video';
                 return `
                     <div class="relative w-14 h-14 rounded-none overflow-hidden bg-white border-2 border-black flex-shrink-0 group">
-                        ${isVideo ? `<video src="${media.url}" class="w-full h-full object-cover"></video>` : `<img src="${media.url}" class="w-full h-full object-cover">`}
+                        ${isVideo ? `<video src="${media.url}" class="w-full h-full object-cover"></video>` : `<img src="${media.url}" class="w-full h-full object-cover" loading="lazy" decoding="async">`}
                         <span class="absolute bottom-0 inset-x-0 bg-neoCyan text-[8px] text-black text-center font-extrabold font-cyber border-t border-black">LAMA</span>
                         <button type="button" onclick="removeExistingMedia(${idx})" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-none bg-neoPink text-black flex items-center justify-center text-[9px] border border-black font-black">
                             <i class="fa-solid fa-xmark"></i>
@@ -1769,7 +1791,7 @@
                 const objectUrl = URL.createObjectURL(file);
                 return `
                     <div class="relative w-14 h-14 rounded-none overflow-hidden bg-white border-2 border-black flex-shrink-0 group">
-                        ${isVideo ? `<video src="${objectUrl}" class="w-full h-full object-cover"></video>` : `<img src="${objectUrl}" class="w-full h-full object-cover">`}
+                        ${isVideo ? `<video src="${objectUrl}" class="w-full h-full object-cover"></video>` : `<img src="${objectUrl}" class="w-full h-full object-cover" loading="lazy" decoding="async">`}
                         <span class="absolute bottom-0 inset-x-0 bg-neoGreen text-[8px] text-black text-center font-extrabold font-cyber border-t border-black">BARU</span>
                         <button type="button" onclick="removeSelectedFile(${idx})" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-none bg-neoPink text-black flex items-center justify-center text-[9px] border border-black font-black">
                             <i class="fa-solid fa-xmark"></i>
@@ -1847,7 +1869,7 @@
             const track = document.getElementById('modalCarouselTrack');
             const dots = document.getElementById('modalCarouselDots');
 
-            track.innerHTML = currentModalImages.map(img => `<img src="${img}" draggable="false" class="w-full h-full object-contain bg-white flex-shrink-0">`).join('');
+            track.innerHTML = currentModalImages.map(img => `<img src="${img}" draggable="false" class="w-full h-full object-contain bg-white flex-shrink-0" loading="lazy" decoding="async">`).join('');
             track.style.transform = `translateX(-${currentModalImageIndex * 100}%)`;
 
             dots.innerHTML = currentModalImages.map((_, i) => `
@@ -2253,7 +2275,7 @@
                             `;
                         }
                         return `
-                            <img src="${m.url}" onclick="openMediaLightboxSlider(${revMediaIdx}, ${mIdx})" class="w-20 h-20 rounded-none object-cover bg-white border-2 border-black cursor-pointer flex-shrink-0 shadow-[2px_2px_0px_#000]">
+                            <img src="${m.url}" onclick="openMediaLightboxSlider(${revMediaIdx}, ${mIdx})" class="w-20 h-20 rounded-none object-cover bg-white border-2 border-black cursor-pointer flex-shrink-0 shadow-[2px_2px_0px_#000]" loading="lazy" decoding="async">
                         `;
                     }).join('') + `</div>`;
                 }
@@ -2279,7 +2301,7 @@
                 return `
                     <div class="neo-box p-3 rounded-none bg-white space-y-2">
                         <div class="flex items-center gap-2.5">
-                            <img src="${rev.userAvatar || 'https://cdn.larasxd.my.id/files/1wh5do.png'}" class="w-8 h-8 rounded-none object-cover border-2 border-black shadow-[2px_2px_0px_#000]">
+                            <img src="${rev.userAvatar || 'https://cdn.larasxd.my.id/files/1wh5do.png'}" class="w-8 h-8 rounded-none object-cover border-2 border-black shadow-[2px_2px_0px_#000]" loading="lazy" decoding="async">
                             <div class="flex-1">
                                 <div class="flex items-center">
                                     <p class="text-xs font-extrabold font-cyber text-black">${rev.username}</p>
@@ -2557,7 +2579,7 @@
 
                     <div class="relative bg-neoBg aspect-video w-full rounded-none border-[2.5px] border-black flex-shrink-0">
                         <div class="absolute inset-0 overflow-hidden flex items-center justify-center bg-white">
-                            <img src="${mainImg}" onclick="event.stopPropagation(); openProductZoomLightbox(${originalIndex}, 0)" class="w-full h-full object-contain">
+                            <img src="${mainImg}" onclick="event.stopPropagation(); openProductZoomLightbox(${originalIndex}, 0)" class="w-full h-full object-contain" loading="lazy" decoding="async">
                         </div>
                         ${multiPhotoBadge}
                     </div>

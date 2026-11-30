@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Admin Console - ArulzXD Store</title>
@@ -162,6 +167,23 @@
         #lightboxScrollArea {
             touch-action: pan-x pan-y pinch-zoom;
             -webkit-overflow-scrolling: touch;
+        }
+    </style>
+
+    <style id="arulzxd-performance-guards">
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+        @media (hover: none) {
+            .neo-card-sm:hover, .neo-btn:hover, .neo-btn-rect:hover,
+            .neo-rect:hover, .neo-box:hover, .neo-subcard:hover {
+                transform: none;
+            }
         }
     </style>
 </head>
@@ -1117,7 +1139,7 @@
             </div>
 
             <div id="lightboxScrollArea" class="flex-1 overflow-auto p-3 sm:p-4 bg-neutral-900 flex items-center justify-center min-h-[340px]">
-                <img id="lightboxImage" src="" alt="Bukti Transfer Full" onclick="cycleLightboxZoom()" class="max-h-[74vh] w-auto object-contain border-[3px] border-white shadow-[0_0_25px_rgba(0,0,0,0.7)] cursor-zoom-in transition-all duration-150 select-none">
+                <img id="lightboxImage" src="" alt="Bukti Transfer Full" onclick="cycleLightboxZoom()" class="max-h-[74vh] w-auto object-contain border-[3px] border-white shadow-[0_0_25px_rgba(0,0,0,0.7)] cursor-zoom-in transition-all duration-150 select-none" loading="eager" fetchpriority="high" decoding="async">
             </div>
         </div>
     </div>
@@ -1673,7 +1695,7 @@
                 const proofBlock = proofUrl
                     ? `<div class="border-2 border-black bg-neoBg p-2">
                             <div onclick="openProofLightbox('${orderId}')" class="overflow-hidden border-2 border-black bg-white touch-manipulation active:opacity-90">
-                                <img src="${escapeHtml(proofUrl)}" alt="Bukti Transfer ${orderId}" class="w-full h-72 sm:h-80 object-contain bg-white select-none">
+                                <img src="${escapeHtml(proofUrl)}" alt="Bukti Transfer ${orderId}" class="w-full h-72 sm:h-80 object-contain bg-white select-none" loading="lazy" decoding="async">
                             </div>
                        </div>`
                     : `<div class="border-2 border-dashed border-black bg-neoBg p-4 text-center text-[11px] font-mono font-bold text-slate-600">
@@ -2670,7 +2692,7 @@
                 return `
                     <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-neoBg/60">
                         <div class="flex items-center gap-3 min-w-0">
-                            <img src="${thumb}" alt="${name}" class="w-14 h-14 object-cover border-2 border-black bg-white shrink-0">
+                            <img src="${thumb}" alt="${name}" class="w-14 h-14 object-cover border-2 border-black bg-white shrink-0" loading="lazy" decoding="async">
                             <div class="min-w-0 space-y-1">
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <span class="bg-neoYellow border border-black px-1.5 py-0.5 text-[9px] font-mono font-black">${pid}</span>

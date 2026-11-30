@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Profil Saya - ArulzXD Store</title>
@@ -279,6 +284,23 @@
             display: none !important;
         }
     </style>
+
+    <style id="arulzxd-performance-guards">
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+        @media (hover: none) {
+            .neo-card-sm:hover, .neo-btn:hover, .neo-btn-rect:hover,
+            .neo-rect:hover, .neo-box:hover, .neo-subcard:hover {
+                transform: none;
+            }
+        }
+    </style>
 </head>
 <body class="pb-28 antialiased selection:bg-neoYellow selection:text-black min-h-screen">
 
@@ -354,7 +376,7 @@
                 <!-- AVATAR TANPA SHADOW & DENGAN OUTLINE MERAH RAMPING -->
                 <div class="relative w-24 h-24 mx-auto">
                     <img id="profileAvatar" src="https://cdn.larasxd.my.id/files/Z9zjj0RF7G7ena.png" alt="Avatar Profil"
-                         class="w-24 h-24 rounded-full object-cover avatar-ring-red bg-white">
+                         class="w-24 h-24 rounded-full object-cover avatar-ring-red bg-white" loading="eager" fetchpriority="high" decoding="async">
                     <label for="avatarInput" title="Ganti Avatar" class="absolute bottom-0 right-0 w-7 h-7 bg-neoYellow border-2 border-black text-black flex items-center justify-center cursor-pointer hover:scale-110 transition z-10">
                         <i class="fa-solid fa-camera text-[11px]"></i>
                     </label>
@@ -1131,7 +1153,7 @@
                 `;
             } else {
                 container.innerHTML = `
-                    <img src="${url}" class="w-full h-full object-cover opacity-90">
+                    <img src="${url}" class="w-full h-full object-cover opacity-90" loading="lazy" decoding="async">
                 `;
             }
         }

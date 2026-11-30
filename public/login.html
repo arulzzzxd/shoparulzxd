@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#FFDF4F">
@@ -220,6 +225,23 @@
             100% { clip: rect(0, 0, 0, 0); transform: none; }
         }
     </style>
+
+    <style id="arulzxd-performance-guards">
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+        @media (hover: none) {
+            .neo-card-sm:hover, .neo-btn:hover, .neo-btn-rect:hover,
+            .neo-rect:hover, .neo-box:hover, .neo-subcard:hover {
+                transform: none;
+            }
+        }
+    </style>
 </head>
 <body class="flex flex-col justify-between min-h-[100dvh] w-full antialiased text-black selection:bg-neoYellow selection:text-black">
 
@@ -279,7 +301,7 @@
 
                 <!-- 2. BANNER 16:9 TERPISAH DI BAWAH AUTHENTICATION PORTAL -->
                 <div class="neo-rect w-full aspect-video overflow-hidden bg-black">
-                    <img src="https://cdn.larasxd.my.id/files/gmNmPPTi.gif" alt="Banner ArulzXD Store" class="w-full h-full object-cover pointer-events-none block">
+                    <img src="https://cdn.larasxd.my.id/files/gmNmPPTi.gif" alt="Banner ArulzXD Store" class="w-full h-full object-cover pointer-events-none block" loading="eager" fetchpriority="high" decoding="async">
                 </div>
 
                 <!-- 3. KOTAK KEUNGGULAN PERSEGI TEGAS -->
@@ -399,7 +421,7 @@
                                 <i class="fa-brands fa-github text-base leading-none"></i> GITHUB
                             </a>
                             <a id="btnGoogleAuth" href="/auth/google" class="neo-btn btn-disabled flex items-center justify-center gap-2 bg-white text-black py-2.5 px-3 text-xs font-extrabold font-cyber uppercase w-full">
-                                <img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" class="w-4 h-4 object-contain" alt="Google"> GOOGLE
+                                <img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" class="w-4 h-4 object-contain" alt="Google" loading="lazy" decoding="async"> GOOGLE
                             </a>
                             <a id="btnTelegramAuth" href="/auth/telegram" class="neo-btn btn-disabled flex items-center justify-center gap-2 bg-neoTelegram text-white py-2.5 px-3 text-xs font-extrabold font-cyber uppercase w-full">
                                 <i class="fa-brands fa-telegram text-base leading-none"></i> TELEGRAM
@@ -461,7 +483,7 @@
                                 <i class="fa-brands fa-github text-base leading-none"></i> GITHUB
                             </a>
                             <a id="btnGoogleAuthRegister" href="/auth/google" class="neo-btn btn-disabled flex items-center justify-center gap-2 bg-white text-black py-2.5 px-3 text-xs font-extrabold font-cyber uppercase w-full">
-                                <img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" class="w-4 h-4 object-contain" alt="Google"> GOOGLE
+                                <img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" class="w-4 h-4 object-contain" alt="Google" loading="lazy" decoding="async"> GOOGLE
                             </a>
                             <a id="btnTelegramAuthRegister" href="/auth/telegram" class="neo-btn btn-disabled flex items-center justify-center gap-2 bg-neoTelegram text-white py-2.5 px-3 text-xs font-extrabold font-cyber uppercase w-full">
                                 <i class="fa-brands fa-telegram text-base leading-none"></i> TELEGRAM

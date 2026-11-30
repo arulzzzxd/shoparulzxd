@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#FFDF4F">
@@ -299,6 +304,23 @@
         }
         .nav-notif-badge.hidden {
             display: none !important;
+        }
+    </style>
+
+    <style id="arulzxd-performance-guards">
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                scroll-behavior: auto !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+        @media (hover: none) {
+            .neo-card-sm:hover, .neo-btn:hover, .neo-btn-rect:hover,
+            .neo-rect:hover, .neo-box:hover, .neo-subcard:hover {
+                transform: none;
+            }
         }
     </style>
 </head>
@@ -879,7 +901,7 @@
                             </div>
 
                             <div id="proofPreviewWrapper" class="hidden w-full space-y-2">
-                                <img id="proofPreviewImg" src="" alt="Preview Bukti" class="max-h-40 mx-auto border-2 border-black object-contain bg-white shadow-[3px_3px_0px_#000]">
+                                <img id="proofPreviewImg" src="" alt="Preview Bukti" class="max-h-40 mx-auto border-2 border-black object-contain bg-white shadow-[3px_3px_0px_#000]" loading="eager" fetchpriority="high" decoding="async">
                                 <div class="flex items-center justify-center gap-2 pt-1">
                                     <span id="proofFileNameLabel" class="text-[11px] font-mono font-bold text-black truncate max-w-[190px] bg-white border border-black px-2 py-0.5">bukti.jpg</span>
                                     <span class="text-[10px] font-extrabold bg-neoYellow border border-black px-2 py-0.5">Ganti Foto</span>
