@@ -94,7 +94,15 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.use(compression());
-app.set('etag', false);
+app.set('etag', 'weak');
+// Semua endpoint API tidak boleh tersimpan di browser/CDN karena banyak
+// endpoint mengandung session, saldo, invoice, data pengguna, atau data admin.
+app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+});
+
 app.use(express.json({
     verify: (req, res, buf) => {
         req.rawBody = buf.toString('utf8');
@@ -149,7 +157,33 @@ app.get('/sitemap.xml', (req, res) => {
 });
 
 // Sajikan aset statis setelah redirect domain kanonis.
-app.use(express.static(path.join(__dirname)));
+app.use(express.static(path.join(__dirname), {
+    etag: true,
+    lastModified: true,
+    maxAge: '1d',
+    setHeaders(res, filePath) {
+        const normalized = String(filePath).replace(/\\\\/g, '/').toLowerCase();
+        // HTML selalu divalidasi ulang agar perubahan halaman cepat terlihat.
+        if (/\\.html?$/.test(normalized)) {
+            res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
+            return;
+        }
+
+        // File sensitif dan konfigurasi tidak boleh disimpan browser/CDN.
+        if (/(^|\\/)(?:\\.env(?:\\..*)?|package(?:-lock)?\\.json|index\\.js|vercel\\.json|\\.gitignore)$/.test(normalized)) {
+            res.setHeader('Cache-Control', 'no-store');
+            return;
+        }
+
+        // Aset statis tidak berversi: cache pendek. Nama file dengan hash
+        // panjang boleh immutable karena URL berubah saat konten berubah.
+        const versioned = /[.-][a-f0-9]{8,}[.-]/i.test(path.basename(normalized));
+        res.setHeader(
+            'Cache-Control',
+            versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=86400, stale-while-revalidate=604800'
+        );
+    }
+}));
 
 // ============================================================
 // 3. DATABASE CONNECTION
