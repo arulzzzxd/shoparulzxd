@@ -4193,7 +4193,10 @@ app.post('/api/deposit-qrisv3', checkAuthSession, async (req, res) => {
         const payload = gatewayRes.data?.data || gatewayRes.data || {};
         const invoiceId = payload.invoice_id || payload.invoiceId || payload.id || null;
         const qrImageUrl = payload.image_url || payload.imageUrl || payload.qr_url || null;
-        const qrString = payload.qr_string || payload.qrString || null;
+        // Utamakan payload QRIS berupa string. Jika gateway hanya mengirim URL gambar
+        // (yang dapat gagal dimuat/CORS), bentuk QR dinamis dari string QRIS merchant.
+        const gatewayQrString = payload.qr_string || payload.qrString || payload.qris_string || payload.qrisString || null;
+        const qrString = gatewayQrString || generateDynamicQris(GOPAY_MERCHANT_STATIC_QR, totalPayAmount);
 
         if (!invoiceId && !qrImageUrl && !qrString) {
             throw new Error(gatewayRes.data?.message || 'Gateway QRIS V3 tidak mengembalikan data invoice yang valid.');
