@@ -2068,22 +2068,28 @@
 
             const qrContainer = document.getElementById('modalQrContainer');
             qrContainer.innerHTML = '';
-            if (qrString) {
+            const renderQrFromString = (text) => {
+                qrContainer.innerHTML = '';
                 new QRCode(qrContainer, {
-                    text: String(qrString),
+                    text: String(text),
                     width: 210,
                     height: 210,
                     colorDark: '#000000',
                     colorLight: '#ffffff',
                     correctLevel: QRCode.CorrectLevel.M
                 });
+            };
+            if (qrString) {
+                renderQrFromString(qrString);
             } else if (qrImageUrl) {
                 const qrImg = document.createElement('img');
-                qrImg.src = qrImageUrl;
-                qrImg.alt = 'QRIS V3';
-                qrImg.crossOrigin = 'anonymous';
+                qrImg.alt = 'QRIS';
                 qrImg.referrerPolicy = 'no-referrer';
                 qrImg.className = 'w-[210px] h-[210px] object-contain';
+                qrImg.onerror = () => {
+                    qrContainer.innerHTML = '<p class="text-xs font-bold text-neoPink text-center">Gambar QRIS gagal dimuat.<br>Tutup lalu buat deposit ulang.</p>';
+                };
+                qrImg.src = qrImageUrl;
                 qrContainer.appendChild(qrImg);
             } else {
                 qrContainer.innerHTML = '<p class="text-xs font-bold text-neoPink">Kode QRIS tidak tersedia</p>';
@@ -2118,7 +2124,7 @@
                 if (!isDepositAlertShown && activeDepositOrder) {
                     checkSingleDepositStatus(false);
                 }
-            }, 5000);
+            }, 10000);
         }
 
                 async function checkSingleDepositStatus(showAlertIfPending = false) {
