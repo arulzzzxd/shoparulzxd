@@ -67,10 +67,7 @@ const GOPAY_MERCHANT_BASE_URL = (process.env.GOPAY_MERCHANT_BASE_URL || 'https:/
 const GOPAY_MERCHANT_STATIC_QR = process.env.GOPAY_MERCHANT_STATIC_QR || '00020101021126610014COM.GO-JEK.WWW01189360091434512553340210G4512553340303UMI51440014ID.CO.QRIS.WWW0215ID10266522205460303UMI5204899953033605802ID5924arulz, Digital & Kreatif6008BANYUMAS61055311162070703A0163046477';
 
 
-// ===== Helper GoPay Merchant QRIS V3 (sesuai dokumentasi gorekk) =====
-// GET  /qris/create?amount=&static_qr=...   -> buat invoice
-// GET  /qris/invoice?invoice_id=...         -> cek status invoice
-// POST /qris/extract (body: gambar QRIS)    -> ekstrak string QRIS dari gambar
+// ===== Helper GoPay Merchant QRIS V3 (Hemat Kuota & Anti-Reset Serverless) =====
 const GOPAY_ORIGIN = (() => { try { return new URL(GOPAY_MERCHANT_BASE_URL).origin; } catch { return ''; } })();
 const gopayHeaders = () => ({ 'X-API-Key': GOPAY_MERCHANT_API_KEY });
 
@@ -78,16 +75,17 @@ function looksLikeQrisString(v) {
     return typeof v === 'string' && /^000201\d{2}/.test(v.trim()) && v.trim().length > 40;
 }
 
-// Cari nilai di payload bertingkat berdasarkan nama key (case-insensitive)
 function deepFind(obj, keys, test = () => true, depth = 0) {
-    if (!obj || typeof obj !== 'object' || depth > 4) return null;
-    for (const [k, v] of Object.entries(obj)) {
-        if (keys.includes(k.toLowerCase()) && test(v)) return v;
+    if (!obj || typeof obj !== 'object' || depth > 5) return null;
+    for (const keyTarget of keys) {
+        for (const [k, v] of Object.entries(obj)) {
+            if (k.toLowerCase() === keyTarget && test(v)) return v;
+        }
     }
     for (const v of Object.values(obj)) {
         if (v && typeof v === 'object') {
             const found = deepFind(v, keys, test, depth + 1);
-            if (found) return found;
+            if (found !== null && found !== undefined) return found;
         }
     }
     return null;
@@ -101,19 +99,32 @@ function resolveGopayUrl(u) {
     return `${GOPAY_ORIGIN}/${u}`;
 }
 
-// Normalisasi response /qris/create dari berbagai kemungkinan nama field
 function parseGopayCreate(body) {
-    const invoiceId = deepFind(body, ['invoice_id', 'invoiceid', 'id'], v => typeof v === 'string' || typeof v === 'number');
-    const qrString = deepFind(body, ['qr_string', 'qrstring', 'qris_string', 'qrisstring', 'qris', 'qr', 'qr_content', 'content', 'payload'], looksLikeQrisString);
-    let image = deepFind(body, ['image_url', 'imageurl', 'qr_url', 'qrurl', 'qr_image', 'qrimage', 'image', 'qris_url', 'url'], v => typeof v === 'string' && v.length > 3 && !looksLikeQrisString(v));
-    // Base64 polos tanpa prefix data:
+    const payload = body?.data || body || {};
+    // Prioritaskan invoice_id terlebih dahulu sebelum key 'id' umum
+    const invoiceId = deepFind(
+        payload,
+        ['invoice_id', 'invoiceid', 'trx_id', 'transaction_id', 'reference_id', 'id'],
+        v => (typeof v === 'string' && v.trim().length > 0 && v !== 'true' && v !== 'false') || typeof v === 'number'
+    );
+    const qrString = deepFind(
+        payload,
+        ['qr_string', 'qrstring', 'qris_string', 'qrisstring', 'qris', 'qr', 'qr_content', 'content', 'payload'],
+        looksLikeQrisString
+    );
+    let image = deepFind(
+        payload,
+        ['image_url', 'imageurl', 'qr_url', 'qrurl', 'qr_image', 'qrimage', 'image', 'qris_url', 'url'],
+        v => typeof v === 'string' && v.length > 3 && !looksLikeQrisString(v)
+    );
     if (image && !/^(https?:|data:|\/)/i.test(image) && /^[A-Za-z0-9+/=\s]{200,}$/.test(image)) {
         image = `data:image/png;base64,${image.replace(/\s/g, '')}`;
     }
-    const total = deepFind(body, ['total_amount', 'totalamount', 'amount'], v => !isNaN(Number(v)));
-    const expiresAt = deepFind(body, ['expires_at', 'expiresat', 'expired_at', 'expiredat'], v => typeof v === 'string' || typeof v === 'number');
+    const total = deepFind(payload, ['total_amount', 'totalamount', 'amount', 'nominal'], v => !isNaN(Number(v)));
+    const expiresAt = deepFind(payload, ['expires_at', 'expiresat', 'expired_at', 'expiredat'], v => typeof v === 'string' || typeof v === 'number');
+
     return {
-        invoiceId: invoiceId != null ? String(invoiceId) : null,
+        invoiceId: invoiceId != null ? String(invoiceId).trim() : null,
         qrString: qrString ? String(qrString).trim() : null,
         imageUrl: resolveGopayUrl(image),
         total: total != null ? Number(total) : null,
@@ -121,42 +132,35 @@ function parseGopayCreate(body) {
     };
 }
 
-// Jika gateway hanya memberi gambar, ekstrak string QRIS lewat POST /qris/extract
-async function extractQrisFromImage(imageUrl) {
-    try {
-        let buf, contentType = 'image/png';
-        if (/^data:image\//i.test(imageUrl)) {
-            const m = imageUrl.match(/^data:(image\/[a-z+.-]+);base64,(.+)$/i);
-            if (!m) return null;
-            contentType = m[1];
-            buf = Buffer.from(m[2], 'base64');
-        } else {
-            const imgRes = await axios.get(imageUrl, { responseType: 'arraybuffer', headers: gopayHeaders(), timeout: 15000 });
-            contentType = imgRes.headers['content-type'] || contentType;
-            buf = Buffer.from(imgRes.data);
-        }
-        const exRes = await axios.post(`${GOPAY_MERCHANT_BASE_URL}/qris/extract`, buf, {
-            headers: { ...gopayHeaders(), 'Content-Type': contentType },
-            maxBodyLength: Infinity,
-            timeout: 15000
-        });
-        return deepFind(exRes.data, ['qr_string', 'qrstring', 'qris_string', 'qris', 'qr', 'content', 'text', 'data', 'result'], looksLikeQrisString);
-    } catch (e) {
-        console.warn('⚠️ Gagal extract QRIS dari gambar:', e.response?.data?.message || e.message);
-        return null;
-    }
-}
-
-// Cek status invoice dengan throttle + penanganan 429 (agar tidak spam ke gateway)
-const gopayInvoiceCheckState = new Map(); // orderId -> { lastAt, blockedUntil, failCount }
-const GOPAY_MIN_CHECK_INTERVAL_MS = 10000;
+// Throttle berbasis MongoDB (aman untuk Vercel Serverless, minimal 25 detik per cek)
+const GOPAY_MIN_CHECK_INTERVAL_MS = 25000;
 
 async function checkGopayInvoiceStatus(orderId, invoiceId) {
-    const now = Date.now();
-    const st = gopayInvoiceCheckState.get(orderId) || { lastAt: 0, blockedUntil: 0, failCount: 0 };
-    if (now < st.blockedUntil || now - st.lastAt < GOPAY_MIN_CHECK_INTERVAL_MS) return null;
-    st.lastAt = now;
-    gopayInvoiceCheckState.set(orderId, st);
+    if (!invoiceId) {
+        console.warn(`⚠️ QRIS V3 ${orderId}: gatewayInvoiceId kosong, tidak bisa cek ke Gorekk.`);
+        return null;
+    }
+
+    const now = new Date();
+    const minAllowedTime = new Date(now.getTime() - GOPAY_MIN_CHECK_INTERVAL_MS);
+
+    // Atomic lock di DB: cegah request paralel / spam melebihi 1x per 25 detik
+    const lockDoc = await TransactionV2.findOneAndUpdate(
+        {
+            orderId,
+            status: 'pending',
+            $or: [
+                { updatedAt: { $lte: minAllowedTime } },
+                { updatedAt: { $exists: false } }
+            ]
+        },
+        { $set: { updatedAt: now } },
+        { returnDocument: 'after' }
+    );
+
+    if (!lockDoc) {
+        return null; // Masih dalam masa jeda 25 detik
+    }
 
     try {
         const invRes = await axios.get(`${GOPAY_MERCHANT_BASE_URL}/qris/invoice`, {
@@ -164,18 +168,32 @@ async function checkGopayInvoiceStatus(orderId, invoiceId) {
             headers: gopayHeaders(),
             timeout: 12000
         });
-        st.failCount = 0;
-        const invData = invRes.data?.data || invRes.data || {};
-        return invData.status || invData.payment_status || invRes.data?.status || null;
+
+        const raw = invRes.data || {};
+        const invData = raw.data || raw;
+
+        // Cek flag boolean jika API mengembalikan is_paid / paid: true
+        const paidFlag = deepFind(invData, ['is_paid', 'paid', 'success', 'lunas'], v => typeof v === 'boolean');
+        if (paidFlag === true && invData !== raw) {
+            return 'settlement';
+        }
+
+        const rawStatus = deepFind(
+            invData,
+            ['payment_status', 'transaction_status', 'invoice_status', 'status', 'state'],
+            v => typeof v === 'string' && v.trim().length > 0
+        );
+
+        console.log(`🔍 [QRIS V3 CHECK] Order: ${orderId} | Invoice: ${invoiceId} | Status Gateway:`, rawStatus);
+        return rawStatus || null;
     } catch (err) {
         if (err.response?.status === 429) {
-            const retryAfter = Number(err.response.headers?.['retry-after']);
-            const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-                ? retryAfter * 1000
-                : Math.min(60000, 15000 * Math.pow(2, st.failCount));
-            st.failCount += 1;
-            st.blockedUntil = Date.now() + waitMs;
-            console.warn(`⏳ QRIS V3 ${orderId}: gateway 429, tunda cek ${Math.round(waitMs / 1000)} detik`);
+            // Jika terkena 429, tunda pengecekan berikutnya selama 60 detik di DB
+            await TransactionV2.updateOne(
+                { orderId },
+                { $set: { updatedAt: new Date(Date.now() + 35000) } }
+            );
+            console.warn(`⏳ QRIS V3 ${orderId}: gateway 429, tunda cek 60 detik`);
         } else {
             console.warn(`⚠️ Gagal cek status QRIS V3 untuk ${orderId}:`, err.response?.data?.message || err.message);
         }
@@ -1239,8 +1257,8 @@ function isValidIndonesianPhone(phone) {
     return /^(\+62|62|08)[0-9]{8,12}$/.test(cleaned);
 }
 
-const SETTLED_STATUSES = ['settlement', 'settled', 'paid', 'success', 'lunas'];
-const CANCELLED_STATUSES = ['expired', 'expire', 'cancelled', 'cancel', 'failed', 'deny'];
+const SETTLED_STATUSES = ['settlement', 'settled', 'paid', 'success', 'lunas', 'completed', 'complete', 'done', 'berhasil'];
+const CANCELLED_STATUSES = ['expired', 'expire', 'cancelled', 'cancel', 'failed', 'deny', 'void'];
 
 function normalizeGatewayStatus(rawStatus) {
     const st = String(rawStatus || '').toLowerCase().trim();
@@ -4290,23 +4308,19 @@ app.post('/api/deposit-qrisv3', checkAuthSession, async (req, res) => {
             timeout: 15000
         });
 
-        const parsed = parseGopayCreate(gatewayRes.data);
+                const parsed = parseGopayCreate(gatewayRes.data);
         const invoiceId = parsed.invoiceId;
         let qrImageUrl = parsed.imageUrl;
         let qrString = parsed.qrString;
 
-        // Jika gateway hanya mengirim gambar, ekstrak string QRIS via /qris/extract
-        if (!qrString && qrImageUrl) {
-            qrString = await extractQrisFromImage(qrImageUrl);
-        }
-        // Fallback terakhir: bentuk QRIS dinamis dari static QR merchant
-        if (!qrString) {
+        // Jangan panggil /qris/extract agar tidak menguras limit 100 req/hari Gorekk
+        if (!qrString && !qrImageUrl) {
             qrString = generateDynamicQris(GOPAY_MERCHANT_STATIC_QR, totalPayAmount);
         }
 
-        if (!invoiceId && !qrString) {
-            console.error('Response /qris/create tidak dikenali:', JSON.stringify(gatewayRes.data)?.slice(0, 500));
-            throw new Error(gatewayRes.data?.message || 'Gateway QRIS V3 tidak mengembalikan data invoice yang valid.');
+        if (!invoiceId) {
+            console.error('Response /qris/create tidak mengembalikan invoice_id:', JSON.stringify(gatewayRes.data)?.slice(0, 500));
+            throw new Error(gatewayRes.data?.message || 'Gateway QRIS V3 tidak mengembalikan invoice_id.');
         }
 
         const finalAmount = Number(parsed.total || totalPayAmount) || totalPayAmount;
