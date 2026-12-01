@@ -1439,77 +1439,90 @@
             updateSubtotalSummary();
         }
 
-        async function loadUserProfileData() {
-            try {
-                const res = await fetch('/api/user');
-                if (!res.ok) {
-                    window.location.href = '/login';
-                    return;
-                }
-                const data = await res.json();
-                if (!data.loggedIn) {
-                    window.location.href = '/login';
-                    return;
-                }
-                document.getElementById('currentBalanceDisplay').textContent = formatIDR(data.saldo || 0);
-                if (data.phone) {
-                    currentUserPhone = data.phone;
-                    const phoneInput = document.getElementById('depositPhoneInput');
-                    if (phoneInput && !phoneInput.value) {
-                        phoneInput.value = data.phone;
-                    }
-                }
-            } catch (e) {
-                console.error('Gagal memuat profil:', e);
+async function loadUserProfileData() {
+    try {
+        const res = await fetch('/api/user-status');
+        if (!res.ok) {
+            window.location.href = '/login';
+            return;
+        }
+        const data = await res.json();
+        if (!data.loggedIn || !data.user) {
+            window.location.href = '/login';
+            return;
+        }
+        document.getElementById('currentBalanceDisplay').textContent = formatIDR(data.user.saldo || 0);
+        if (data.user.phone) {
+            currentUserPhone = data.user.phone;
+            const phoneInput = document.getElementById('depositPhoneInput');
+            if (phoneInput && !phoneInput.value) {
+                phoneInput.value = data.user.phone;
             }
         }
+    } catch (e) {
+        console.error('Gagal memuat profil:', e);
+    }
+}
 
         async function processDeposit() {
-            const amount = Math.floor(Number(document.getElementById('depositAmountInput').value));
-            const phone = document.getElementById('depositPhoneInput').value.trim();
+    const amount = Math.floor(Number(document.getElementById('depositAmountInput').value));
+    const customerPhone = document.getElementById('depositPhoneInput').value.trim();
 
-            if (!amount || amount < 1000) {
-                return showToast('Nominal minimal deposit Rp 1.000!', 'warning');
-            }
-            if (!phone || phone.length < 9) {
-                return showToast('Harap isi nomor WhatsApp yang valid!', 'warning');
-            }
+    if (!amount || amount < 1000) {
+        return showToast('Nominal minimal deposit Rp 1.000!', 'warning');
+    }
+    if (!customerPhone || customerPhone.length < 9) {
+        return showToast('Harap isi nomor WhatsApp yang valid!', 'warning');
+    }
 
-            const btn = document.getElementById('btnSubmitDeposit');
-            const origHtml = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> MEMBUAT TAGIHAN QRIS...';
+    const endpointMap = {
+        v1: '/api/deposit',
+        v2: '/api/deposit-qrisv2',
+        v3: '/api/deposit-qrisv3'
+    };
+    const targetEndpoint = endpointMap[selectedQrisMethod] || '/api/deposit-qrisv2';
 
-            try {
-                const res = await fetch('/api/deposit/create', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        amount,
-                        method: selectedQrisMethod,
-                        phone
-                    })
-                });
-                const data = await res.json();
+    const btn = document.getElementById('btnSubmitDeposit');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> MEMBUAT TAGIHAN QRIS...';
 
-                if (!res.ok || !data.success) {
-                    throw new Error(data.message || 'Gagal membuat transaksi deposit.');
-                }
+    try {
+        const res = await fetch(targetEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amount, customerPhone })
+        });
+        const result = await res.json();
 
-                openQrisModal(data.deposit);
-                loadDepositHistory();
-            } catch (err) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Gagal Membuat Deposit',
-                    text: err.message,
-                    customClass: { popup: 'cyber-swal font-sans' }
-                });
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = origHtml;
-            }
+        if (!res.ok || !result.status) {
+            throw new Error(result.message || 'Gagal membuat transaksi deposit.');
         }
+
+        const trx = result.data;
+        openQrisModal({
+            orderId: trx.orderId,
+            method: selectedQrisMethod,
+            amount: trx.depositAmount || trx.itemDetails?.harga || amount,
+            totalPay: trx.amount,
+            qrString: trx.payment?.qrImageUrl || trx.payment?.qrString || trx.qrImageUrl || trx.paymentNumber,
+            status: trx.status,
+            proofImage: trx.proofImage || null,
+            expiredAt: trx.expiredAt
+        });
+        if (typeof loadDepositHistory === 'function') loadDepositHistory();
+    } catch (err) {
+        Swal.fire({
+            icon: 'error',
+            title: 'Gagal Membuat Deposit',
+            text: err.message,
+            customClass: { popup: 'cyber-swal font-sans' }
+        });
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+    }
+}
 
         function renderQrIntoContainer(container, qrString) {
             container.innerHTML = '';
@@ -1634,43 +1647,43 @@
         }
 
         async function checkSingleDepositStatus(isManualClick = false) {
-            if (!currentActiveOrder) return;
-            try {
-                const res = await fetch(`/api/deposit/status/${encodeURIComponent(currentActiveOrder.orderId)}`);
-                const data = await res.json();
-                if (!data.success) return;
+    if (!currentActiveOrder) return;
+    try {
+        const res = await fetch(`/transactions/${encodeURIComponent(currentActiveOrder.orderId)}?refresh=1`);
+        const result = await res.json();
+        if (!result.status || !result.data) return;
 
-                const status = data.deposit.status;
-                if (status === 'success') {
-                    closeQrisModal();
-                    loadUserProfileData();
-                    loadDepositHistory();
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Deposit Berhasil!',
-                        text: `Saldo sebesar ${formatIDR(data.deposit.amount)} telah ditambahkan ke akun Anda.`,
-                        customClass: { popup: 'cyber-swal font-sans' }
-                    });
-                } else if (status === 'rejected' || status === 'cancelled' || status === 'expired') {
-                    closeQrisModal();
-                    loadDepositHistory();
-                    Swal.fire({
-                        icon: 'error',
-                        title: status === 'rejected' ? 'Deposit Ditolak Admin' : 'Transaksi Berakhir',
-                        text: data.deposit.adminNote || 'Transaksi deposit dibatalkan atau kadaluarsa.',
-                        customClass: { popup: 'cyber-swal font-sans' }
-                    });
-                } else if (isManualClick) {
-                    if (status === 'waiting_admin') {
-                        showToast('Bukti sedang dicek oleh Admin, mohon tunggu sebentar.', 'info');
-                    } else {
-                        showToast('Pembayaran belum masuk / masih menunggu.', 'info');
-                    }
-                }
-            } catch (e) {
-                console.error('Error poll status:', e);
+        const status = String(result.data.status || '').toLowerCase();
+        if (['success', 'settlement', 'paid', 'settled'].includes(status)) {
+            closeQrisModal();
+            loadUserProfileData();
+            if (typeof loadDepositHistory === 'function') loadDepositHistory();
+            Swal.fire({
+                icon: 'success',
+                title: 'Deposit Berhasil!',
+                text: `Saldo sebesar ${formatIDR(result.data.depositAmount || result.data.amount)} telah ditambahkan ke akun Anda.`,
+                customClass: { popup: 'cyber-swal font-sans' }
+            });
+        } else if (['rejected', 'cancelled', 'expired', 'failed'].includes(status)) {
+            closeQrisModal();
+            if (typeof loadDepositHistory === 'function') loadDepositHistory();
+            Swal.fire({
+                icon: 'error',
+                title: 'Transaksi Berakhir',
+                text: 'Transaksi deposit dibatalkan atau kedaluwarsa.',
+                customClass: { popup: 'cyber-swal font-sans' }
+            });
+        } else if (isManualClick) {
+            if (status === 'waiting_verification' || status === 'waiting_admin') {
+                showToast('Bukti sedang dicek oleh Admin, mohon tunggu sebentar.', 'info');
+            } else {
+                showToast('Pembayaran belum masuk / masih menunggu.', 'info');
             }
         }
+    } catch (e) {
+        console.error('Error poll status:', e);
+    }
+}
 
         function copyModalAmount() {
             if (!currentActiveOrder) return;
