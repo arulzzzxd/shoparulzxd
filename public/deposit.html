@@ -2098,7 +2098,7 @@
             startDepositTimers(trx.expiredAt);
         }
 
-        function startDepositTimers(expiredAtStr) {
+                function startDepositTimers(expiredAtStr) {
             if (depositCountdownInterval) clearInterval(depositCountdownInterval);
             if (depositPollingInterval) clearInterval(depositPollingInterval);
 
@@ -2108,6 +2108,7 @@
                 const diff = targetTime - Date.now();
                 if (diff <= 0) {
                     clearInterval(depositCountdownInterval);
+                    clearInterval(depositPollingInterval);
                     document.getElementById('modalCountdown').innerText = 'EXPIRED';
                     return;
                 }
@@ -2120,11 +2121,15 @@
             updateCountdownTick();
             depositCountdownInterval = setInterval(updateCountdownTick, 1000);
 
+            // QRIS V3 di-poll tiap 25 detik agar hemat limit 100 req/hari Gorekk
+            const isV3 = isQrisV3Transaction(activeDepositOrder || {});
+            const pollMs = isV3 ? 25000 : 12000;
+
             depositPollingInterval = setInterval(() => {
-                if (!isDepositAlertShown && activeDepositOrder) {
+                if (!document.hidden && !isDepositAlertShown && activeDepositOrder) {
                     checkSingleDepositStatus(false);
                 }
-            }, 10000);
+            }, pollMs);
         }
 
                 async function checkSingleDepositStatus(showAlertIfPending = false) {
