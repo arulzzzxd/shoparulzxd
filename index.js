@@ -61,6 +61,11 @@ const PAYWUZ_HEADERS = {
     "Content-Type": "application/json"
 };
 
+// GoPay Merchant QRIS V3
+const GOPAY_MERCHANT_API_KEY = process.env.GOPAY_MERCHANT_API_KEY || '';
+const GOPAY_MERCHANT_BASE_URL = (process.env.GOPAY_MERCHANT_BASE_URL || 'https://www.gorekk.web.id/api/v1').replace(/\/$/, '');
+const GOPAY_MERCHANT_STATIC_QR = process.env.GOPAY_MERCHANT_STATIC_QR || '00020101021126610014COM.GO-JEK.WWW01189360091434512553340210G4512553340303UMI51440014ID.CO.QRIS.WWW0215ID10266522205460303UMI5204899953033605802ID5924arulz, Digital & Kreatif6008BANYUMAS61055311162070703A0163046477';
+
 // OAuth GitHub
 const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID;
 const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET;
@@ -376,8 +381,10 @@ const VoucherV2 = mongoose.models.VoucherV2 || mongoose.model('VoucherV2', vouch
 // TRANSACTION SCHEMA V2
 const transactionSchemaV2 = new mongoose.Schema({
     orderId: { type: String, required: true, unique: true },
+    gatewayInvoiceId: { type: String, default: null, index: true },
     amount: { type: Number, required: true },
     paymentNumber: { type: String, default: null }, 
+    qrImageUrl: { type: String, default: null },
     paymentMethod: { type: String, default: "QRIS" },
     qrisVersion: { type: String, default: "v1" },
     proofImage: { type: String, default: null },
@@ -1213,6 +1220,73 @@ async function processQrisV1Settlement(orderId, rawGatewayStatus) {
                     { $set: { productLink: updatedProd.link, 'itemDetails.link': updatedProd.link } }
                 );
             }
+        }
+    }
+
+    return await TransactionV2.findOne({ orderId }).lean();
+}
+
+// Helper Settlement QRIS V3 (Idempoten / Anti Double Saldo)
+async function processQrisV3Settlement(orderId, rawGatewayStatus) {
+    const normalizedStatus = normalizeGatewayStatus(rawGatewayStatus);
+
+    if (normalizedStatus !== 'settlement') {
+        if (normalizedStatus === 'expired' || normalizedStatus === 'cancelled') {
+            await TransactionV2.findOneAndUpdate(
+                { orderId, status: { $nin: [...SETTLED_STATUSES, 'expired', 'cancelled'] } },
+                { $set: { status: normalizedStatus, updatedAt: new Date() } }
+            );
+            await deleteCache(`trx_${orderId}`);
+        }
+        return await TransactionV2.findOne({ orderId }).lean();
+    }
+
+    const claimedTrx = await TransactionV2.findOneAndUpdate(
+        {
+            orderId,
+            status: { $nin: SETTLED_STATUSES }
+        },
+        {
+            $set: {
+                status: 'settlement',
+                updatedAt: new Date()
+            }
+        },
+        { returnDocument: 'after' }
+    );
+
+    if (!claimedTrx) {
+        return await TransactionV2.findOne({ orderId }).lean();
+    }
+
+    await deleteCache(`trx_${orderId}`);
+
+    const depositAmount = Number(claimedTrx.itemDetails?.harga || claimedTrx.amount || 0);
+    const cleanEmail = String(claimedTrx.userEmail || claimedTrx.itemDetails?.buyer || '')
+        .toLowerCase()
+        .trim();
+
+    if (cleanEmail && depositAmount > 0) {
+        const updatedUser = await UserV2.findOneAndUpdate(
+            { email: cleanEmail },
+            { $inc: { saldo: depositAmount } },
+            { returnDocument: 'after' }
+        );
+
+        console.log(`✅ [QRIS V3 SETTLEMENT] Deposit ${orderId} -> +Rp ${depositAmount.toLocaleString('id-ID')} untuk ${cleanEmail} (Saldo baru: Rp ${(updatedUser?.saldo || 0).toLocaleString('id-ID')})`);
+
+        try {
+            const notifDoc = await NotifikasiV2.create({
+                title: 'Deposit QRIS V3 Berhasil!',
+                message: `Deposit sebesar Rp ${depositAmount.toLocaleString('id-ID')} (${orderId}) telah berstatus LUNAS dan otomatis ditambahkan ke saldo akun Anda.`,
+                type: 'transaksi',
+                link: '/deposit',
+                targetEmail: cleanEmail,
+                createdBy: 'Sistem'
+            });
+            dispatchNotificationToUsers(notifDoc).catch(() => {});
+        } catch (notifErr) {
+            console.error('⚠️ Gagal membuat notifikasi deposit QRIS V3:', notifErr.message);
         }
     }
 
@@ -2697,8 +2771,8 @@ function calculateDepositFee(amount, version = 'v1') {
         // >= Rp 150.000: flat 0,95% tanpa biaya tetap tambahan
         return Math.ceil((nominal * 95) / 10000);
     }
-    // < Rp 150.000: 0,7% + Rp 290 (v1) atau 0,7% + Rp 250 (v2)
-    const flatFee = version === 'v2' ? 250 : 290;
+    // < Rp 150.000: 0,7% + Rp 290 (v1) atau 0,7% + Rp 250 (v2 & v3)
+    const flatFee = (version === 'v2' || version === 'v3') ? 250 : 290;
     return Math.ceil((nominal * 70) / 10000) + flatFee;
 }
 
@@ -3422,9 +3496,33 @@ app.get('/transactions/:orderId', async (req, res) => {
         }
 
         const currentStatus = String(trx.status || 'pending').toLowerCase();
-        const isQrisV1 = (trx.qrisVersion === 'v1' || (!trx.qrisVersion && !orderId.startsWith('QRV2-') && trx.paymentMethod === 'QRIS'));
+        const isQrisV3 = (trx.qrisVersion === 'v3' || trx.paymentMethod === 'QRIS V3' || orderId.startsWith('QRV3-'));
+        const isQrisV1 = !isQrisV3 && (trx.qrisVersion === 'v1' || (!trx.qrisVersion && !orderId.startsWith('QRV2-') && trx.paymentMethod === 'QRIS'));
 
-        // Cek langsung ke API Paywuz v2 jika status masih pending & diminta refresh
+        // Cek status QRIS V3 ke endpoint /qris/invoice?invoice_id=...
+        if (forceRefresh && isQrisV3 && currentStatus === 'pending' && trx.gatewayInvoiceId && GOPAY_MERCHANT_API_KEY) {
+            try {
+                const invRes = await axios.get(
+                    `${GOPAY_MERCHANT_BASE_URL}/qris/invoice?invoice_id=${encodeURIComponent(trx.gatewayInvoiceId)}`,
+                    {
+                        headers: { 'X-API-Key': GOPAY_MERCHANT_API_KEY },
+                        timeout: 12000
+                    }
+                );
+
+                const invData = invRes.data?.data || invRes.data || {};
+                const gatewayStatus = invData.status || invData.payment_status || invRes.data?.status;
+
+                if (gatewayStatus) {
+                    const updatedTrx = await processQrisV3Settlement(orderId, gatewayStatus);
+                    if (updatedTrx) trx = updatedTrx;
+                }
+            } catch (v3Err) {
+                console.warn(`⚠️ Gagal cek status QRIS V3 untuk ${orderId}:`, v3Err.response?.data?.message || v3Err.message);
+            }
+        }
+
+        // Cek langsung ke API Paywuz v2 jika QRIS V1
         if (forceRefresh && isQrisV1 && currentStatus === 'pending') {
             try {
                 const pwRes = await axiosPaywuzWithRetry({
@@ -3460,7 +3558,8 @@ app.get('/transactions/:orderId', async (req, res) => {
                 ...trx,
                 depositAmount: trx.itemDetails?.harga || trx.amount,
                 payment: {
-                    qrString: trx.paymentNumber || ''
+                    qrString: trx.paymentNumber || '',
+                    qrImageUrl: trx.qrImageUrl || ''
                 }
             }
         });
@@ -4040,6 +4139,144 @@ app.post('/api/admin/deposits-qrisv2/bulk-delete', checkAuthSession, checkAdminR
             success: false,
             message: 'Terjadi kesalahan server saat membersihkan riwayat deposit.'
         });
+    }
+});
+
+// CREATE DEPOSIT QRIS V3
+app.post('/api/deposit-qrisv3', checkAuthSession, async (req, res) => {
+    try {
+        if (!req.user) {
+            return res.status(401).json({ status: false, message: 'Silakan login terlebih dahulu untuk deposit.' });
+        }
+
+        if (!GOPAY_MERCHANT_API_KEY) {
+            return res.status(503).json({ status: false, message: 'Gateway QRIS V3 belum dikonfigurasi.' });
+        }
+
+        const amount = Number(req.body.amount);
+        const customerPhone = (req.body.customerPhone || '').toString().replace(/[\s\-()]/g, '').trim();
+
+        if (isNaN(amount) || amount < 1000) {
+            return res.status(400).json({ status: false, message: 'Deposit minimal adalah Rp 1.000!' });
+        }
+
+        if (!isValidIndonesianPhone(customerPhone)) {
+            return res.status(400).json({
+                status: false,
+                message: 'Nomor HP Indonesia aktif wajib diisi dengan format 08xx, 62xx, atau +62!'
+            });
+        }
+
+        const activeUser = await UserV2.findById(req.user.id || req.user._id).lean();
+        const customerEmail = (activeUser?.email || req.user.email).toLowerCase().trim();
+
+        // Fee sama persis dengan QRIS V2: 0.7% + Rp 250 (<150rb) atau 0.95% (>=150rb)
+        const feeAmount = calculateDepositFee(amount, 'v3');
+        const totalPayAmount = amount + feeAmount;
+        const orderId = `QRV3-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+        const expiresInSec = 900; // 15 menit
+
+        const params = new URLSearchParams({
+            amount: String(totalPayAmount),
+            static_qr: GOPAY_MERCHANT_STATIC_QR,
+            order_id: orderId,
+            callback_url: `${BASE_URL}/api/webhook/qrisv3`,
+            expires_in: String(expiresInSec),
+            unique_amount: 'false'
+        });
+
+        const gatewayRes = await axios.get(`${GOPAY_MERCHANT_BASE_URL}/qris/create?${params.toString()}`, {
+            headers: { 'X-API-Key': GOPAY_MERCHANT_API_KEY },
+            timeout: 15000
+        });
+
+        const payload = gatewayRes.data?.data || gatewayRes.data || {};
+        const invoiceId = payload.invoice_id || payload.invoiceId || payload.id || null;
+        const qrImageUrl = payload.image_url || payload.imageUrl || payload.qr_url || null;
+        const qrString = payload.qr_string || payload.qrString || null;
+
+        if (!invoiceId && !qrImageUrl && !qrString) {
+            throw new Error(gatewayRes.data?.message || 'Gateway QRIS V3 tidak mengembalikan data invoice yang valid.');
+        }
+
+        const finalAmount = Number(payload.total_amount || payload.amount || totalPayAmount) || totalPayAmount;
+        const expiredAt = payload.expires_at
+            ? new Date(payload.expires_at)
+            : new Date(Date.now() + expiresInSec * 1000);
+
+        const newTrx = new TransactionV2({
+            orderId,
+            gatewayInvoiceId: invoiceId ? String(invoiceId) : null,
+            amount: finalAmount,
+            paymentNumber: qrString || null,
+            qrImageUrl: qrImageUrl || null,
+            paymentMethod: 'QRIS V3',
+            qrisVersion: 'v3',
+            type: 'DEPOSIT',
+            userEmail: customerEmail,
+            status: 'pending',
+            itemDetails: {
+                nama: `Deposit QRISv3 Rp ${amount.toLocaleString('id-ID')}`,
+                harga: amount,
+                fee: feeAmount,
+                buyer: customerEmail,
+                phone: customerPhone
+            },
+            expiredAt
+        });
+
+        await newTrx.save();
+
+        return res.json({
+            status: true,
+            data: {
+                ...newTrx.toObject(),
+                depositAmount: amount,
+                feeAmount: feeAmount,
+                payment: {
+                    qrString: qrString || '',
+                    qrImageUrl: qrImageUrl || ''
+                }
+            }
+        });
+    } catch (error) {
+        console.error('Error Create Deposit QRISv3:', error.response?.data || error.message);
+        return res.status(500).json({
+            status: false,
+            message: error.response?.data?.message || error.message || 'Gagal membuat invoice deposit QRIS V3.'
+        });
+    }
+});
+
+// WEBHOOK CALLBACK OTOMATIS QRIS V3
+app.post('/api/webhook/qrisv3', async (req, res) => {
+    try {
+        const body = req.body?.data || req.body || {};
+        const orderId = String(body.order_id || body.orderId || '').trim();
+        const invoiceId = String(body.invoice_id || body.invoiceId || '').trim();
+        const rawStatus = body.status || req.body?.status;
+
+        let trx = null;
+        if (orderId) {
+            trx = await TransactionV2.findOne({ orderId }).lean();
+        }
+        if (!trx && invoiceId) {
+            trx = await TransactionV2.findOne({ gatewayInvoiceId: invoiceId }).lean();
+        }
+
+        if (!trx) {
+            return res.status(404).json({ status: false, message: 'Transaksi QRIS V3 tidak ditemukan.' });
+        }
+
+        const updatedTrx = await processQrisV3Settlement(trx.orderId, rawStatus);
+        return res.json({
+            status: true,
+            orderId: updatedTrx.orderId,
+            transactionStatus: updatedTrx.status
+        });
+    } catch (err) {
+        console.error('Error Webhook QRIS V3:', err.message);
+        return res.status(500).json({ status: false, message: 'Gagal memproses callback QRIS V3.' });
     }
 });
 
