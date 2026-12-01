@@ -2031,6 +2031,7 @@
         function configureModalForTransaction(trx) {
             const isV2 = isQrisV2Transaction(trx);
             const isV3 = isQrisV3Transaction(trx);
+            // Render QRIS dari string data, bukan URL image gateway.
             const qrString = trx.payment?.qrString || trx.paymentNumber || trx.qrString || '';
             const qrImageUrl = trx.payment?.qrImageUrl || trx.qrImageUrl || '';
 
@@ -2069,7 +2070,7 @@
             qrContainer.innerHTML = '';
             if (qrString) {
                 new QRCode(qrContainer, {
-                    text: qrString,
+                    text: String(qrString),
                     width: 210,
                     height: 210,
                     colorDark: '#000000',
