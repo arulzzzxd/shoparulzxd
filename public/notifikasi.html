@@ -207,7 +207,7 @@
         }
 
         /* Single Badge Merah Notifikasi (Otomatis sembunyi jika item Notif sedang aktif / masuk ke lekukan) */
-        .notif-nav-badge {
+        .nav-notif-badge {
             position: absolute;
             top: 8px;
             right: calc(50% - 17px);
@@ -230,8 +230,8 @@
             pointer-events: none;
             transition: opacity 0.2s ease, transform 0.2s ease;
         }
-        .notif-nav-badge.hidden,
-        .liquid-nav-item.active .notif-nav-badge {
+        .nav-notif-badge.hidden,
+        .liquid-nav-item.active .nav-notif-badge {
             display: none !important;
         }
 
@@ -545,7 +545,7 @@
         </div>
     </div>
 
-    <!-- BOTTOM NAVIGATION DENGAN LEKUKAN BERSIH (SINGLE BADGE, TANPA DOUBLE BADGE BERTUMPUK) -->
+    <!-- BOTTOM NAVIGATION DENGAN LEKUKAN BERSIH (SERAGAM DI SEMUA HALAMAN) -->
     <nav class="liquid-nav-wrapper" id="liquidBottomNav" aria-label="Navigasi Utama">
         <div class="liquid-nav-bg">
             <svg class="liquid-nav-svg" id="liquidNavSvg" xmlns="http://www.w3.org/2000/svg">
@@ -578,7 +578,7 @@
             </a>
             <a href="/notifikasi" data-index="4" data-icon="fa-solid fa-bell" onclick="handleLiquidNavClick(event, this)" class="liquid-nav-item active">
                 <i class="fa-solid fa-bell"></i>
-                <span id="navNotifBadge" class="notif-nav-badge hidden">0</span>
+                <span id="nav-notif-badge" class="nav-notif-badge hidden">0</span>
                 <span class="nav-text">Notif</span>
             </a>
             <a href="/profile" id="nav-auth-link" data-index="5" data-icon="fa-regular fa-user" onclick="handleLiquidNavClick(event, this)" class="liquid-nav-item">
@@ -594,7 +594,7 @@
         let currentSessionUserKey = 'guest';
 
         /* =========================================================
-           LIQUID NOTCH CURVE NAVIGATION (6 ITEM, IDENTIK DENGAN STORE & DASHBOARD)
+           LIQUID NOTCH CURVE NAVIGATION (6 ITEM)
            ========================================================= */
         let liquidNavAnimationFrame = null;
         let currentNotchPixelX = 0;
@@ -722,37 +722,79 @@
         });
 
         /* =========================================================
-           MANAJEMEN STATUS BACA SESI & SINKRON BADGE LINTAS HALAMAN
+           MANAJEMEN STATUS BACA & VERSI PEMBARUAN LINTAS HALAMAN
            ========================================================= */
-        function getSessionReadStorageKey() {
-            return `arulz_notif_read_session_${currentSessionUserKey}`;
+        function getNotifId(notif) {
+            return String(notif?.id ?? notif?._id ?? '');
         }
 
-        function getSessionReadIds() {
+        function getNotifSignature(notif) {
+            const id = getNotifId(notif);
+            const versionStamp = String(
+                notif?.updatedAt ||
+                notif?.updated_at ||
+                notif?.createdAt ||
+                notif?.created_at ||
+                ''
+            );
+            const title = String(notif?.title || '').trim();
+            const message = String(notif?.message || '').trim();
+            return `${id}::${versionStamp}::${title}::${message}`;
+        }
+
+        function getReadMetaStorageKey() {
+            return `arulz_notif_read_meta_${currentSessionUserKey}`;
+        }
+
+        function getReadMetaMap() {
             try {
-                const raw = localStorage.getItem(getSessionReadStorageKey());
-                const parsed = raw ? JSON.parse(raw) : [];
-                return Array.isArray(parsed) ? parsed : [];
+                const raw = localStorage.getItem(getReadMetaStorageKey());
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
             } catch (e) {
-                return [];
+                return {};
             }
         }
 
-        function addSessionReadIds(ids) {
+        function saveReadMetaMap(mapObj) {
             try {
-                const current = new Set(getSessionReadIds());
-                ids.forEach((id) => current.add(String(id)));
-                localStorage.setItem(getSessionReadStorageKey(), JSON.stringify(Array.from(current)));
+                localStorage.setItem(getReadMetaStorageKey(), JSON.stringify(mapObj));
             } catch (e) {}
         }
 
+        function markNotifsAsReadLocally(notifList) {
+            const meta = getReadMetaMap();
+            notifList.forEach((n) => {
+                const id = getNotifId(n);
+                if (id) meta[id] = getNotifSignature(n);
+            });
+            saveReadMetaMap(meta);
+        }
+
         function isNotificationReadInSession(notif) {
-            const sessionReads = getSessionReadIds();
-            return sessionReads.includes(String(notif.id));
+            const id = getNotifId(notif);
+            if (!id) return true;
+
+            const currentSig = getNotifSignature(notif);
+            const meta = getReadMetaMap();
+
+            if (Object.prototype.hasOwnProperty.call(meta, id)) {
+                // Jika signature berubah (admin mengedit / memperbarui notifikasi), anggap belum dibaca lagi
+                return meta[id] === currentSig;
+            }
+
+            // Jika server sudah menandai dibaca pada sesi/perangkat lain, catat signature saat ini
+            if (notif.isRead === true || notif.read === true) {
+                meta[id] = currentSig;
+                saveReadMetaMap(meta);
+                return true;
+            }
+
+            return false;
         }
 
         function updateNavBadgeUI(unreadCount) {
-            const navBadge = document.getElementById('navNotifBadge');
+            const navBadge = document.getElementById('nav-notif-badge');
             const heroCount = document.getElementById('unreadNotifBadgeCount');
             const cleanUnread = Math.max(0, Number(unreadCount) || 0);
 
@@ -788,21 +830,23 @@
             renderFilteredNotifications();
         }
 
-        async function loadNotifications() {
+        async function loadNotifications(silent = false) {
             const container = document.getElementById('notificationListContainer');
             try {
-                const userRes = await fetch('/api/user-status');
+                const userRes = await fetch('/api/user-status', { cache: 'no-store' });
                 const userData = await userRes.json();
 
                 const authLabel = document.getElementById('nav-auth-label');
                 const authLink = document.getElementById('nav-auth-link');
 
                 if (userData.loggedIn && userData.user) {
-                    currentSessionUserKey = (userData.user.email || userData.user.id || 'user').toLowerCase();
+                    currentSessionUserKey = String(userData.user.email || userData.user.id || 'user').toLowerCase();
+                    try { localStorage.setItem('arulz_notif_user_key', currentSessionUserKey); } catch (e) {}
                     if (authLabel) authLabel.innerText = 'Profil';
                     if (authLink) authLink.href = '/profile';
                 } else {
                     currentSessionUserKey = 'guest';
+                    try { localStorage.setItem('arulz_notif_user_key', 'guest'); } catch (e) {}
                     if (authLabel) authLabel.innerText = 'Profil';
                     if (authLink) authLink.href = '/login';
                 }
@@ -815,17 +859,19 @@
                     const unreadCount = allNotifications.filter((n) => !isNotificationReadInSession(n)).length;
                     updateNavBadgeUI(unreadCount);
                     renderFilteredNotifications();
-                } else {
+                } else if (!silent) {
                     allNotifications = [];
                     updateNavBadgeUI(0);
                     renderFilteredNotifications();
                 }
             } catch (err) {
-                container.innerHTML = `
-                    <div class="neo-box p-6 rounded-none bg-neoPink text-center text-xs font-extrabold font-cyber uppercase">
-                        Gagal memuat notifikasi. Silakan coba lagi.
-                    </div>
-                `;
+                if (!silent && container) {
+                    container.innerHTML = `
+                        <div class="neo-box p-6 rounded-none bg-neoPink text-center text-xs font-extrabold font-cyber uppercase">
+                            Gagal memuat notifikasi. Silakan coba lagi.
+                        </div>
+                    `;
+                }
             }
         }
 
@@ -862,6 +908,7 @@
             }
 
             container.innerHTML = filtered.map((notif) => {
+                const notifId = getNotifId(notif);
                 const isRead = isNotificationReadInSession(notif);
                 const typeUpper = (notif.type || 'info').toUpperCase();
 
@@ -889,7 +936,7 @@
                     : '-';
 
                 return `
-                    <article onclick="openNotificationDetail('${notif.id}')" class="neo-card-sm p-4 sm:p-5 rounded-none ${isRead ? 'bg-white' : 'bg-[#FFFBE6]'} cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative">
+                    <article onclick="openNotificationDetail('${notifId}')" class="neo-card-sm p-4 sm:p-5 rounded-none ${isRead ? 'bg-white' : 'bg-[#FFFBE6]'} cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative">
                         <div class="space-y-2 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 ${!isRead ? `
@@ -914,7 +961,7 @@
 
                         <div class="flex items-center gap-2 self-end sm:self-center shrink-0">
                             ${!isRead ? `
-                                <button type="button" onclick="event.stopPropagation(); markSingleNotificationRead('${notif.id}')" class="neo-btn bg-neoGreen text-black font-cyber font-extrabold px-3 py-2 rounded-none text-[11px] uppercase flex items-center gap-1">
+                                <button type="button" onclick="event.stopPropagation(); markSingleNotificationRead('${notifId}')" class="neo-btn bg-neoGreen text-black font-cyber font-extrabold px-3 py-2 rounded-none text-[11px] uppercase flex items-center gap-1">
                                     <i class="fa-solid fa-check"></i> Tandai Baca
                                 </button>
                             ` : ''}
@@ -928,7 +975,13 @@
         }
 
         async function markSingleNotificationRead(notifId) {
-            addSessionReadIds([notifId]);
+            const targetNotif = allNotifications.find((n) => getNotifId(n) === String(notifId));
+            if (targetNotif) {
+                targetNotif.isRead = true;
+                targetNotif.read = true;
+                markNotifsAsReadLocally([targetNotif]);
+            }
+
             const unreadCount = allNotifications.filter((n) => !isNotificationReadInSession(n)).length;
             updateNavBadgeUI(unreadCount);
             renderFilteredNotifications();
@@ -944,8 +997,12 @@
 
         async function markAllNotificationsRead() {
             if (!allNotifications.length) return;
-            const allIds = allNotifications.map((n) => n.id);
-            addSessionReadIds(allIds);
+
+            allNotifications.forEach((n) => {
+                n.isRead = true;
+                n.read = true;
+            });
+            markNotifsAsReadLocally(allNotifications);
             updateNavBadgeUI(0);
             renderFilteredNotifications();
 
@@ -968,10 +1025,10 @@
         }
 
         function openNotificationDetail(notifId) {
-            const notif = allNotifications.find((n) => String(n.id) === String(notifId));
+            const notif = allNotifications.find((n) => getNotifId(n) === String(notifId));
             if (!notif) return;
 
-            markSingleNotificationRead(notif.id);
+            markSingleNotificationRead(getNotifId(notif));
 
             document.getElementById('modalNotifTypeBadge').innerText = (notif.type || 'info').toUpperCase();
             document.getElementById('modalNotifTitle').innerText = notif.title;
@@ -1005,10 +1062,24 @@
             modal.classList.remove('flex');
         }
 
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'arulz_unread_notif_count' || e.key === getReadMetaStorageKey()) {
+                const unreadCount = allNotifications.filter((n) => !isNotificationReadInSession(n)).length;
+                updateNavBadgeUI(unreadCount);
+                renderFilteredNotifications();
+            }
+        });
+
         document.addEventListener('DOMContentLoaded', () => {
             setLiquidNavActive(4, false);
             loadNotifications();
         });
+
+        setInterval(() => {
+            if (!document.hidden) {
+                loadNotifications(true);
+            }
+        }, 12000);
     </script>
 </body>
 </html>

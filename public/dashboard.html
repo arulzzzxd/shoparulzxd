@@ -329,15 +329,16 @@
             font-size: 9px;
             font-weight: 900;
             line-height: 1;
-            display: flex;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
             box-shadow: 1.5px 1.5px 0px #000000;
             z-index: 20;
             pointer-events: none;
-            transition: transform 0.2s ease;
+            transition: opacity 0.2s ease, transform 0.2s ease;
         }
-        .nav-notif-badge.hidden {
+        .nav-notif-badge.hidden,
+        .liquid-nav-item.active .nav-notif-badge {
             display: none !important;
         }
     </style>
@@ -962,8 +963,46 @@
         }
 
         /* =========================================================
-           SINKRONISASI BADGE MERAH NOTIFIKASI BELUM DIBACA
+           SINKRONISASI BADGE MERAH NOTIFIKASI (ANTI-MUNCUL ULANG & DETEKSI UPDATE)
            ========================================================= */
+        let cachedNotifUserKey = (() => {
+            try { return localStorage.getItem('arulz_notif_user_key') || ''; } catch (e) { return ''; }
+        })();
+
+        function getDashNotifId(notif) {
+            return String(notif?.id ?? notif?._id ?? '');
+        }
+
+        function getDashNotifSignature(notif) {
+            const id = getDashNotifId(notif);
+            const versionStamp = String(
+                notif?.updatedAt ||
+                notif?.updated_at ||
+                notif?.createdAt ||
+                notif?.created_at ||
+                ''
+            );
+            const title = String(notif?.title || '').trim();
+            const message = String(notif?.message || '').trim();
+            return `${id}::${versionStamp}::${title}::${message}`;
+        }
+
+        function getDashReadMetaMap(userKey) {
+            try {
+                const raw = localStorage.getItem(`arulz_notif_read_meta_${userKey}`);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveDashReadMetaMap(userKey, mapObj) {
+            try {
+                localStorage.setItem(`arulz_notif_read_meta_${userKey}`, JSON.stringify(mapObj));
+            } catch (e) {}
+        }
+
         function renderUnreadNotifBadge(count) {
             const badge = document.getElementById('nav-notif-badge');
             if (!badge) return;
@@ -977,40 +1016,79 @@
             }
         }
 
+        async function resolveNotifUserKey() {
+            if (cachedNotifUserKey) return cachedNotifUserKey;
+            try {
+                const res = await fetch('/api/user-status', { cache: 'no-store' });
+                const data = await res.json();
+                cachedNotifUserKey = (data.loggedIn && data.user)
+                    ? String(data.user.email || data.user.id || 'user').toLowerCase()
+                    : 'guest';
+                try { localStorage.setItem('arulz_notif_user_key', cachedNotifUserKey); } catch (e) {}
+            } catch (e) {
+                cachedNotifUserKey = 'guest';
+            }
+            return cachedNotifUserKey;
+        }
+
         async function syncUnreadNotificationCount() {
             try {
-                const res = await fetch('/api/notifications/unread-count', { cache: 'no-store' });
-                if (res.ok) {
-                    const data = await res.json();
-                    if (typeof data.unreadCount === 'number' || typeof data.count === 'number') {
-                        const total = Number(data.unreadCount ?? data.count ?? 0);
-                        renderUnreadNotifBadge(total);
-                        try { localStorage.setItem('arulz_unread_notif_count', String(total)); } catch (e) {}
-                        return;
+                const userKey = await resolveNotifUserKey();
+                const listRes = await fetch('/api/notifications', { cache: 'no-store' });
+                if (!listRes.ok) return;
+
+                const listData = await listRes.json();
+                const items = Array.isArray(listData.notifications)
+                    ? listData.notifications
+                    : (Array.isArray(listData.data) ? listData.data : []);
+
+                const meta = getDashReadMetaMap(userKey);
+                let metaChanged = false;
+                let unread = 0;
+
+                items.forEach((n) => {
+                    const id = getDashNotifId(n);
+                    if (!id) return;
+
+                    const currentSig = getDashNotifSignature(n);
+                    if (Object.prototype.hasOwnProperty.call(meta, id)) {
+                        // Jika signature berubah berarti ada pembaruan pada notifikasi lama
+                        if (meta[id] !== currentSig) {
+                            unread += 1;
+                        }
+                    } else if (n.isRead === true || n.read === true) {
+                        meta[id] = currentSig;
+                        metaChanged = true;
+                    } else {
+                        unread += 1;
                     }
+                });
+
+                if (metaChanged) {
+                    saveDashReadMetaMap(userKey, meta);
                 }
 
-                const listRes = await fetch('/api/notifications', { cache: 'no-store' });
-                if (listRes.ok) {
-                    const listData = await listRes.json();
-                    const items = Array.isArray(listData.notifications)
-                        ? listData.notifications
-                        : (Array.isArray(listData.data) ? listData.data : []);
-                    const unread = items.filter(n => !n.isRead && !n.read).length;
-                    renderUnreadNotifBadge(unread);
-                    try { localStorage.setItem('arulz_unread_notif_count', String(unread)); } catch (e) {}
-                }
+                renderUnreadNotifBadge(unread);
+                try { localStorage.setItem('arulz_unread_notif_count', String(unread)); } catch (e) {}
             } catch (e) {}
         }
 
         try {
             const cachedUnread = Number(localStorage.getItem('arulz_unread_notif_count') || 0);
-            if (cachedUnread > 0) renderUnreadNotifBadge(cachedUnread);
+            renderUnreadNotifBadge(cachedUnread);
         } catch (e) {}
 
         window.addEventListener('storage', (e) => {
             if (e.key === 'arulz_unread_notif_count') {
                 renderUnreadNotifBadge(Number(e.newValue || 0));
+            } else if (e.key && e.key.startsWith('arulz_notif_read_meta_')) {
+                syncUnreadNotificationCount();
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                syncUnreadNotificationCount();
             }
         });
 
@@ -1024,12 +1102,6 @@
             setLiquidNavActive(initialIdx, false);
             syncUnreadNotificationCount();
         });
-
-        setInterval(() => {
-            if (!document.hidden) {
-                syncUnreadNotificationCount();
-            }
-        }, 12000);
 
         const STORE_TIMEZONE = 'Asia/Jakarta';
         if (window.moment) {
@@ -1787,12 +1859,17 @@
 
                 if (data.loggedIn && data.user) {
                     document.getElementById('dashUsername').innerText = data.user.username;
+                    cachedNotifUserKey = String(data.user.email || data.user.id || 'user').toLowerCase();
+                    try { localStorage.setItem('arulz_notif_user_key', cachedNotifUserKey); } catch (e) {}
                     if (authLabel) authLabel.innerText = 'Profil';
                     if (authLink) authLink.href = '/profile';
+                } else {
+                    cachedNotifUserKey = 'guest';
+                    try { localStorage.setItem('arulz_notif_user_key', 'guest'); } catch (e) {}
                 }
             } catch (e) {}
         }
-
+        
         async function refreshRealtimeStats() {
             try {
                 const res = await fetch('/api/dashboard-stats', { cache: 'no-store' });
@@ -1836,6 +1913,7 @@
         loadUserStatus();
         refreshRealtimeStats();
 
+        // Satu interval tunggal untuk statistik & sinkronisasi notifikasi
         setInterval(() => {
             if (!document.hidden) {
                 refreshRealtimeStats();

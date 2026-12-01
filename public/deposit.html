@@ -294,17 +294,19 @@
             font-size: 9px;
             font-weight: 900;
             line-height: 1;
-            display: flex;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
             box-shadow: 1.5px 1.5px 0px #000000;
             z-index: 20;
             pointer-events: none;
-            transition: transform 0.2s ease;
+            transition: opacity 0.2s ease, transform 0.2s ease;
         }
-        .nav-notif-badge.hidden {
+        .nav-notif-badge.hidden,
+        .liquid-nav-item.active .nav-notif-badge {
             display: none !important;
         }
+
     </style>
 
     <style id="arulzxd-performance-guards">
@@ -1526,8 +1528,46 @@
         }
 
         /* =========================================================
-           SINKRONISASI BADGE MERAH NOTIFIKASI BELUM DIBACA
+           SINKRONISASI BADGE MERAH NOTIFIKASI (ANTI-MUNCUL ULANG & DETEKSI UPDATE)
            ========================================================= */
+        let cachedNotifUserKey = (() => {
+            try { return localStorage.getItem('arulz_notif_user_key') || ''; } catch (e) { return ''; }
+        })();
+
+        function getDepNotifId(notif) {
+            return String(notif?.id ?? notif?._id ?? '');
+        }
+
+        function getDepNotifSignature(notif) {
+            const id = getDepNotifId(notif);
+            const versionStamp = String(
+                notif?.updatedAt ||
+                notif?.updated_at ||
+                notif?.createdAt ||
+                notif?.created_at ||
+                ''
+            );
+            const title = String(notif?.title || '').trim();
+            const message = String(notif?.message || '').trim();
+            return `${id}::${versionStamp}::${title}::${message}`;
+        }
+
+        function getDepReadMetaMap(userKey) {
+            try {
+                const raw = localStorage.getItem(`arulz_notif_read_meta_${userKey}`);
+                const parsed = raw ? JSON.parse(raw) : {};
+                return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveDepReadMetaMap(userKey, mapObj) {
+            try {
+                localStorage.setItem(`arulz_notif_read_meta_${userKey}`, JSON.stringify(mapObj));
+            } catch (e) {}
+        }
+
         function renderUnreadNotifBadge(count) {
             const badge = document.getElementById('nav-notif-badge');
             if (!badge) return;
@@ -1541,40 +1581,78 @@
             }
         }
 
+        async function resolveNotifUserKey() {
+            if (cachedNotifUserKey) return cachedNotifUserKey;
+            try {
+                const res = await fetch('/api/user-status', { cache: 'no-store' });
+                const data = await res.json();
+                cachedNotifUserKey = (data.loggedIn && data.user)
+                    ? String(data.user.email || data.user.id || 'user').toLowerCase()
+                    : 'guest';
+                try { localStorage.setItem('arulz_notif_user_key', cachedNotifUserKey); } catch (e) {}
+            } catch (e) {
+                cachedNotifUserKey = 'guest';
+            }
+            return cachedNotifUserKey;
+        }
+
         async function syncUnreadNotificationCount() {
             try {
-                const res = await fetch('/api/notifications/unread-count', { cache: 'no-store' });
-                if (res.ok) {
-                    const data = await res.json();
-                    if (typeof data.unreadCount === 'number' || typeof data.count === 'number') {
-                        const total = Number(data.unreadCount ?? data.count ?? 0);
-                        renderUnreadNotifBadge(total);
-                        try { localStorage.setItem('arulz_unread_notif_count', String(total)); } catch (e) {}
-                        return;
+                const userKey = await resolveNotifUserKey();
+                const listRes = await fetch('/api/notifications', { cache: 'no-store' });
+                if (!listRes.ok) return;
+
+                const listData = await listRes.json();
+                const items = Array.isArray(listData.notifications)
+                    ? listData.notifications
+                    : (Array.isArray(listData.data) ? listData.data : []);
+
+                const meta = getDepReadMetaMap(userKey);
+                let metaChanged = false;
+                let unread = 0;
+
+                items.forEach((n) => {
+                    const id = getDepNotifId(n);
+                    if (!id) return;
+
+                    const currentSig = getDepNotifSignature(n);
+                    if (Object.prototype.hasOwnProperty.call(meta, id)) {
+                        if (meta[id] !== currentSig) {
+                            unread += 1;
+                        }
+                    } else if (n.isRead === true || n.read === true) {
+                        meta[id] = currentSig;
+                        metaChanged = true;
+                    } else {
+                        unread += 1;
                     }
+                });
+
+                if (metaChanged) {
+                    saveDepReadMetaMap(userKey, meta);
                 }
 
-                const listRes = await fetch('/api/notifications', { cache: 'no-store' });
-                if (listRes.ok) {
-                    const listData = await listRes.json();
-                    const items = Array.isArray(listData.notifications)
-                        ? listData.notifications
-                        : (Array.isArray(listData.data) ? listData.data : []);
-                    const unread = items.filter(n => !n.isRead && !n.read).length;
-                    renderUnreadNotifBadge(unread);
-                    try { localStorage.setItem('arulz_unread_notif_count', String(unread)); } catch (e) {}
-                }
+                renderUnreadNotifBadge(unread);
+                try { localStorage.setItem('arulz_unread_notif_count', String(unread)); } catch (e) {}
             } catch (e) {}
         }
 
         try {
             const cachedUnread = Number(localStorage.getItem('arulz_unread_notif_count') || 0);
-            if (cachedUnread > 0) renderUnreadNotifBadge(cachedUnread);
+            renderUnreadNotifBadge(cachedUnread);
         } catch (e) {}
 
         window.addEventListener('storage', (e) => {
             if (e.key === 'arulz_unread_notif_count') {
                 renderUnreadNotifBadge(Number(e.newValue || 0));
+            } else if (e.key && e.key.startsWith('arulz_notif_read_meta_')) {
+                syncUnreadNotificationCount();
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                syncUnreadNotificationCount();
             }
         });
 
@@ -1642,13 +1720,15 @@
                     window.location.href = '/login';
                     return;
                 }
+                cachedNotifUserKey = String(data.user.email || data.user.id || 'user').toLowerCase();
+                try { localStorage.setItem('arulz_notif_user_key', cachedNotifUserKey); } catch (e) {}
                 balanceEl.innerText = formatRupiah(data.user.saldo || 0);
             } catch (err) {
                 console.error('Gagal memuat profil:', err);
                 balanceEl.innerText = 'Rp 0';
             }
         }
-
+        
         async function loadDepositHistory() {
             const container = document.getElementById('depositHistoryList');
             try {
@@ -1811,7 +1891,11 @@
                 }
 
                 isDepositAlertShown = false;
-                activeDepositOrder = data.data;
+                activeDepositOrder = {
+                    ...data.data,
+                    qrisVersion: data.data.qrisVersion || selectedQrisMethod,
+                    paymentMethod: data.data.paymentMethod || (selectedQrisMethod === 'v2' ? 'QRIS V2' : 'QRIS V1')
+                };
                 localStorage.setItem('active_deposit_order_id', data.data.orderId);
                 configureModalForTransaction(data.data);
                 document.getElementById('qrisDepositModal').classList.remove('hidden');
@@ -1845,8 +1929,17 @@
             }
         }
 
+        function isQrisV2Transaction(trx = {}) {
+            const version = String(trx.qrisVersion || trx.qris_version || '').toLowerCase();
+            const method = String(trx.paymentMethod || trx.payment_method || '').toLowerCase();
+            const orderId = String(trx.orderId || trx.order_id || '');
+            return version === 'v2' ||
+                method.includes('v2') ||
+                orderId.toUpperCase().startsWith('QRV2-');
+        }
+
         function configureModalForTransaction(trx) {
-            const isV2 = (trx.qrisVersion === 'v2' || trx.paymentMethod === 'QRIS V2' || (trx.orderId && trx.orderId.startsWith('QRV2-')));
+            const isV2 = isQrisV2Transaction(trx);
             const qrString = trx.payment?.qrString || trx.paymentNumber || '';
 
             document.getElementById('modalTitleVersion').innerText = isV2 ? 'INVOICE // QRIS V2' : 'INVOICE // QRIS V1';
@@ -1942,6 +2035,13 @@
                     if (isDepositAlertShown) return;
                     isDepositAlertShown = true;
 
+                    // Simpan konteks gateway sebelum activeDepositOrder dikosongkan.
+                    const paidTransaction = {
+                        ...(activeDepositOrder || {}),
+                        ...(json.data || {})
+                    };
+                    const paidIsV2 = isQrisV2Transaction(paidTransaction);
+
                     if (depositCountdownInterval) clearInterval(depositCountdownInterval);
                     if (depositPollingInterval) clearInterval(depositPollingInterval);
                     localStorage.removeItem('active_deposit_order_id');
@@ -1954,7 +2054,9 @@
                     Swal.fire({
                         icon: 'success',
                         title: 'DEPOSIT BERHASIL!',
-                        text: 'Pembayaran QRIS V1 Saldo telah otomatis ditambahkan ke akun Anda.',
+                        text: paidIsV2
+                            ? 'Pembayaran QRIS V2 berhasil diverifikasi. Saldo telah otomatis ditambahkan ke akun Anda.'
+                            : 'Pembayaran QRIS V1 berhasil dikonfirmasi. Saldo telah otomatis ditambahkan ke akun Anda.',
                         confirmButtonText: 'MANTAP',
                         customClass: { popup: 'cyber-swal' }
                     });
@@ -2168,18 +2270,31 @@
 
         /* =========================================================
            DOWNLOAD GAMBAR QRIS MEGAH & PROFESIONAL (HIGH-RES 1600x2280)
-           DENGAN BACKGROUND GEOMETRIS KAYA & VECTOR LOGO ASLI
+           DENGAN BACKGROUND GEOMETRIS KAYA & LOGO PNG ASLI
            ========================================================= */
         async function downloadModalQris() {
             const qrCanvas = document.querySelector('#modalQrContainer canvas');
             const qrImg = document.querySelector('#modalQrContainer img');
-            if (!qrCanvas && !qrImg) return;
+            if (!qrCanvas && !qrImg) {
+                return Swal.fire({
+                    icon: 'warning',
+                    title: 'QRIS Belum Siap',
+                    text: 'Tunggu sampai kode QRIS tampil, lalu coba unduh kembali.',
+                    customClass: { popup: 'cyber-swal' }
+                });
+            }
+            if (qrImg && !qrCanvas && !qrImg.complete) {
+                await new Promise(resolve => {
+                    qrImg.onload = resolve;
+                    qrImg.onerror = resolve;
+                });
+            }
 
             const orderId = activeDepositOrder?.orderId || 'QRIS-DEPOSIT';
             const totalAmount = Number(activeDepositOrder?.amount || 0);
             const baseSaldo = Number(activeDepositOrder?.itemDetails?.harga || activeDepositOrder?.depositAmount || totalAmount);
             const feeAmount = Math.max(0, totalAmount - baseSaldo);
-            const isV2 = (activeDepositOrder?.qrisVersion === 'v2' || activeDepositOrder?.paymentMethod === 'QRIS V2' || String(orderId).startsWith('QRV2-'));
+            const isV2 = isQrisV2Transaction(activeDepositOrder || { orderId });
             const versionLabel = isV2 ? 'QRIS V2 • VERIFIED' : 'QRIS V1 • INSTAN';
 
             // Helper merender string SVG ke HTMLImageElement beresolusi tinggi
@@ -2200,118 +2315,48 @@
                 });
             }
 
-            // Kumpulan Vektor SVG Autentik E-Wallet, Bank & Standar QRIS
-            const PROVIDER_SVGS = {
-                QRIS_OFFICIAL: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 64">
-                        <rect x="2" y="2" width="216" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
-                        <path d="M16 14 H34 V19 H21 V32 H16 Z" fill="#E11D48"/>
-                        <path d="M204 50 H186 V45 H199 V32 H204 Z" fill="#E11D48"/>
-                        <text x="110" y="39" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="30" letter-spacing="3" fill="#0F172A">QRIS</text>
-                        <text x="110" y="53" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="7.5" letter-spacing="0.8" fill="#475569">QUICK RESPONSE CODE INDONESIAN STANDARD</text>
-                    </svg>
-                `,
-                DANA: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#118EEA"/>
-                        <g transform="translate(18, 16)">
-                            <path d="M2 8 C12 2, 24 14, 36 8 L36 22 C24 28, 12 16, 2 22 Z" fill="#FFFFFF"/>
-                            <path d="M2 25 C12 19, 24 31, 36 25 L36 31 C24 37, 12 25, 2 31 Z" fill="#BFE4FF"/>
-                        </g>
-                        <text x="66" y="44" font-family="Arial Black, sans-serif" font-weight="900" font-size="29" letter-spacing="1" fill="#FFFFFF">DANA</text>
-                    </svg>
-                `,
-                OVO: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#4C3494"/>
-                        <circle cx="38" cy="34" r="15" fill="none" stroke="#FFFFFF" stroke-width="7"/>
-                        <text x="66" y="45" font-family="Arial Black, sans-serif" font-weight="900" font-size="32" letter-spacing="2" fill="#FFFFFF">OVO</text>
-                    </svg>
-                `,
-                GOPAY: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#00AED6"/>
-                        <circle cx="35" cy="34" r="16" fill="#FFFFFF"/>
-                        <circle cx="35" cy="34" r="7.5" fill="#00AED6"/>
-                        <text x="61" y="44" font-family="Arial Black, sans-serif" font-weight="900" font-size="28" fill="#FFFFFF">gopay</text>
-                    </svg>
-                `,
-                SHOPEEPAY: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#EE4D2D"/>
-                        <g transform="translate(14, 13)">
-                            <path d="M12 12 C12 4, 24 4, 24 12" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
-                            <rect x="5" y="12" width="26" height="27" rx="4" fill="#FFFFFF"/>
-                            <text x="18" y="32" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="20" fill="#EE4D2D">S</text>
-                        </g>
-                        <text x="52" y="42" font-family="Arial, sans-serif" font-weight="900" font-size="22.5" fill="#FFFFFF">ShopeePay</text>
-                    </svg>
-                `,
-                LINKAJA: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#E82529"/>
-                        <rect x="14" y="13" width="42" height="42" rx="7" fill="#FFFFFF"/>
-                        <text x="35" y="32" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="13" fill="#E82529">Link</text>
-                        <text x="35" y="47" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="14" fill="#E82529">Aja!</text>
-                        <text x="66" y="43" font-family="Arial Black, sans-serif" font-weight="900" font-size="25" fill="#FFFFFF">LinkAja</text>
-                    </svg>
-                `,
-                SEABANK: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#FF6B00"/>
-                        <g transform="translate(14, 15)" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round">
-                            <path d="M3 11 Q11 4, 19 11 T35 11"/>
-                            <path d="M3 21 Q11 14, 19 21 T35 21"/>
-                            <path d="M3 31 Q11 24, 19 31 T35 31"/>
-                        </g>
-                        <text x="58" y="43" font-family="Arial Black, sans-serif" font-weight="900" font-size="24" fill="#FFFFFF">SeaBank</text>
-                    </svg>
-                `,
-                BCA: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#0060AF"/>
-                        <g transform="translate(16, 14)" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round">
-                            <path d="M18 6 C9 6, 4 12, 4 20 C4 28, 9 34, 18 34"/>
-                            <path d="M22 6 C31 6, 36 12, 36 20 C36 28, 31 34, 22 34"/>
-                            <circle cx="20" cy="20" r="4" fill="#FFFFFF" stroke="none"/>
-                        </g>
-                        <text x="66" y="45" font-family="Arial Black, sans-serif" font-weight="900" font-size="31" letter-spacing="1.5" fill="#FFFFFF">BCA</text>
-                    </svg>
-                `,
-                BRI: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#00529C"/>
-                        <g transform="translate(16, 13)">
-                            <rect x="2" y="2" width="38" height="38" rx="6" fill="none" stroke="#FFFFFF" stroke-width="4"/>
-                            <path d="M10 11 H24 C29 11, 29 20, 23 20 C30 20, 30 31, 24 31 H10 Z" fill="none" stroke="#FFFFFF" stroke-width="3.5"/>
-                        </g>
-                        <text x="68" y="45" font-family="Arial Black, sans-serif" font-weight="900" font-size="31" letter-spacing="1.5" fill="#FFFFFF">BRI</text>
-                    </svg>
-                `,
-                MANDIRI: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#003D79"/>
-                        <path d="M14 45 C24 26, 40 24, 52 29 C41 30, 29 36, 20 50 Z" fill="#FFB81C"/>
-                        <path d="M20 35 C28 21, 41 19, 52 23 C42 24, 32 29, 25 39 Z" fill="#38BDF8"/>
-                        <text x="60" y="44" font-family="Arial Black, sans-serif" font-weight="900" font-size="25.5" fill="#FFFFFF">mandiri</text>
-                    </svg>
-                `,
-                BNI: `
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 68">
-                        <rect width="210" height="68" rx="8" fill="#006677"/>
-                        <g transform="translate(15, 13)">
-                            <polygon points="21,2 40,39 2,39" fill="#F15A22"/>
-                            <text x="21" y="34" text-anchor="middle" font-family="Arial Black, sans-serif" font-weight="900" font-size="14" fill="#FFFFFF">46</text>
-                        </g>
-                        <text x="68" y="45" font-family="Arial Black, sans-serif" font-weight="900" font-size="31" letter-spacing="1.5" fill="#FFFFFF">BNI</text>
-                    </svg>
-                `
+            // Helper memuat gambar PNG eksternal dengan CORS agar canvas bisa di-export ke PNG
+            function loadExternalPngImage(url) {
+                return new Promise((resolve) => {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.onload = () => resolve(img);
+                    img.onerror = () => resolve(null);
+                    img.src = url;
+                });
+            }
+
+            // Logo Resmi Standar QRIS
+            const QRIS_OFFICIAL_SVG = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 64">
+                    <rect x="2" y="2" width="216" height="60" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
+                    <path d="M16 14 H34 V19 H21 V32 H16 Z" fill="#E11D48"/>
+                    <path d="M204 50 H186 V45 H199 V32 H204 Z" fill="#E11D48"/>
+                    <text x="110" y="39" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="30" letter-spacing="3" fill="#0F172A">QRIS</text>
+                    <text x="110" y="53" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="7.5" letter-spacing="0.8" fill="#475569">QUICK RESPONSE CODE INDONESIAN STANDARD</text>
+                </svg>
+            `;
+
+            // Mapping URL Logo PNG Asli E-Wallet & Bank
+            const PROVIDER_LOGO_URLS = {
+                DANA: 'https://cdn.larasxd.my.id/files/dana-id-logo.png',
+                OVO: 'https://cdn.larasxd.my.id/files/ovo-id-logo.png',
+                GOPAY: 'https://cdn.larasxd.my.id/files/gopay-co-id-logo.png',
+                SHOPEEPAY: 'https://cdn.larasxd.my.id/files/shopeepay-vn-logo.png',
+                LINKAJA: 'https://cdn.larasxd.my.id/files/linkaja-id-logo.png',
+                SEABANK: 'https://cdn.larasxd.my.id/files/seabank-co-id-logo.png',
+                BCA: 'https://cdn.larasxd.my.id/files/bca-co-id-logo.png',
+                BRI: 'https://cdn.larasxd.my.id/files/bri-co-id-logo.png',
+                MANDIRI: 'https://cdn.larasxd.my.id/files/bankmandiri-co-id-logo.png',
+                BNI: 'https://cdn.larasxd.my.id/files/bni-co-id-logo.png'
             };
 
             const loadedLogos = {};
+            loadedLogos.QRIS_OFFICIAL = await loadSvgImage(QRIS_OFFICIAL_SVG);
+
             await Promise.all(
-                Object.entries(PROVIDER_SVGS).map(async ([key, svg]) => {
-                    loadedLogos[key] = await loadSvgImage(svg);
+                Object.entries(PROVIDER_LOGO_URLS).map(async ([key, url]) => {
+                    loadedLogos[key] = await loadExternalPngImage(url);
                 })
             );
 
@@ -2590,6 +2635,7 @@
             ctx.font = '900 22px "Space Grotesk", sans-serif';
             ctx.fillText('MENDUKUNG SEMUA E-WALLET & MOBILE BANKING INDONESIA', W / 2, supportBoxY + 34);
 
+            // Baris 1: E-Wallet | Baris 2: Bank / Mobile Banking
             const row1 = ['DANA', 'OVO', 'GOPAY', 'SHOPEEPAY', 'LINKAJA'];
             const row2 = ['SEABANK', 'BCA', 'BRI', 'MANDIRI', 'BNI'];
 
@@ -2603,8 +2649,22 @@
                 keys.forEach((key) => {
                     drawNeoRect(startX, yPos, badgeW, badgeH, '#FFFFFF', 6, 4);
                     const logoImg = loadedLogos[key];
-                    if (logoImg) {
-                        ctx.drawImage(logoImg, startX + 8, yPos + 7, badgeW - 16, badgeH - 14);
+                    if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
+                        const padX = 22;
+                        const padY = 14;
+                        const maxW = badgeW - padX * 2;
+                        const maxH = badgeH - padY * 2;
+                        const scale = Math.min(maxW / logoImg.naturalWidth, maxH / logoImg.naturalHeight);
+                        const drawW = logoImg.naturalWidth * scale;
+                        const drawH = logoImg.naturalHeight * scale;
+                        const drawX = startX + (badgeW - drawW) / 2;
+                        const drawY = yPos + (badgeH - drawH) / 2;
+                        ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
+                    } else {
+                        ctx.fillStyle = '#000000';
+                        ctx.font = '900 22px "Space Grotesk", sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(key, startX + badgeW / 2, yPos + badgeH / 2 + 8);
                     }
                     startX += badgeW + gap;
                 });
@@ -2629,22 +2689,42 @@
             /* ---------------------------------------------------------
                7. EKSPOR PNG ULTRA HD
                --------------------------------------------------------- */
-            canvas.toBlob((blob) => {
-                if (!blob) return;
+            try {
+                const blob = await new Promise((resolve, reject) => {
+                    if (typeof canvas.toBlob === 'function') {
+                        canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Gagal membuat PNG')), 'image/png');
+                    } else {
+                        try {
+                            const dataUrl = canvas.toDataURL('image/png');
+                            fetch(dataUrl).then(r => r.blob()).then(resolve).catch(reject);
+                        } catch (error) {
+                            reject(error);
+                        }
+                    }
+                });
+
                 const blobUrl = URL.createObjectURL(blob);
+                const fileName = `QRIS-ARULZXD-STORE-${orderId}.png`;
                 const link = document.createElement('a');
                 link.href = blobUrl;
-                link.download = `QRIS-ARULZXD-STORE-${orderId}.png`;
+                link.download = fileName;
+                link.rel = 'noopener';
+                link.style.display = 'none';
                 document.body.appendChild(link);
                 link.click();
-                document.body.removeChild(link);
+                link.remove();
 
-                setTimeout(() => {
-                    URL.revokeObjectURL(blobUrl);
-                    canvas.width = 0;
-                    canvas.height = 0;
-                }, 1500);
-            }, 'image/png');
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+            } catch (error) {
+                console.error('QRIS image export failed:', error);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal Mengunduh QRIS',
+                    text: 'Browser tidak dapat mengekspor gambar QRIS. Coba gunakan browser lain atau ambil tangkapan layar invoice.',
+                    confirmButtonText: 'MENGERTI',
+                    customClass: { popup: 'cyber-swal' }
+                });
+            }
         }
 
         function closeQrisModal() {
