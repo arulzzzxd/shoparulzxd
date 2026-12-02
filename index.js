@@ -4371,6 +4371,42 @@ app.post('/api/deposit-qrisv3', checkAuthSession, async (req, res) => {
     }
 });
 
+// PROXY GAMBAR QRIS V3 (same-origin agar canvas tidak tainted & bisa diunduh / di-decode)
+app.get('/api/deposit-qrisv3/:orderId/qr-image', checkAuthSession, async (req, res) => {
+    try {
+        if (!req.user) return res.status(401).json({ status: false, message: 'Silakan login terlebih dahulu!' });
+
+        const trx = await TransactionV2.findOne({ orderId: req.params.orderId }).lean();
+        if (!trx || !trx.qrImageUrl) {
+            return res.status(404).json({ status: false, message: 'Gambar QRIS tidak ditemukan.' });
+        }
+
+        const userEmail = (req.user.email || '').toLowerCase().trim();
+        if (trx.userEmail && trx.userEmail.toLowerCase().trim() !== userEmail) {
+            return res.status(403).json({ status: false, message: 'Akses ditolak.' });
+        }
+
+        res.set('Cache-Control', 'private, max-age=600');
+
+        const dataMatch = /^data:(image\/[a-z+.-]+);base64,(.+)$/i.exec(trx.qrImageUrl);
+        if (dataMatch) {
+            res.set('Content-Type', dataMatch[1]);
+            return res.send(Buffer.from(dataMatch[2], 'base64'));
+        }
+
+        const imgRes = await axios.get(trx.qrImageUrl, {
+            responseType: 'arraybuffer',
+            timeout: 15000,
+            headers: GOPAY_MERCHANT_API_KEY ? gopayHeaders() : {}
+        });
+        res.set('Content-Type', imgRes.headers['content-type'] || 'image/png');
+        return res.send(Buffer.from(imgRes.data));
+    } catch (err) {
+        console.error('Error proxy QR image V3:', err.message);
+        return res.status(502).json({ status: false, message: 'Gagal memuat gambar QRIS.' });
+    }
+});
+
 // WEBHOOK CALLBACK OTOMATIS QRIS V3
 app.post('/api/webhook/qrisv3', async (req, res) => {
     try {
