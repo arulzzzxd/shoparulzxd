@@ -299,10 +299,8 @@
                     </div>
                 </div>
 
-                <!-- 2. BANNER 16:9 TERPISAH DI BAWAH AUTHENTICATION PORTAL -->
-                <div class="neo-rect w-full aspect-video overflow-hidden bg-black">
-                    <img src="https://cdn.larasxd.my.id/files/gmNmPPTi.gif" alt="Banner ArulzXD Store" class="w-full h-full object-cover pointer-events-none block" loading="eager" fetchpriority="high" decoding="async">
-                </div>
+                <!-- 2. BANNER 16:9 TERPISAH DI BAWAH AUTHENTICATION PORTAL (SUPPORT GIF, MP4, PNG, JPG, JPEG, WEBP) -->
+                <div id="hero-banner-container" class="neo-rect w-full aspect-video overflow-hidden bg-black"></div>
 
                 <!-- 3. KOTAK KEUNGGULAN PERSEGI TEGAS -->
                 <div class="grid grid-cols-3 gap-3">
@@ -559,6 +557,38 @@
         let rawUsernameInput = '';
         let isUsernameVisible = false;
 
+        function renderHeroBanner(url) {
+            const container = document.getElementById('hero-banner-container');
+            if (!container || !url) return;
+
+            const cleanUrl = url.split('?')[0].split('#')[0].toLowerCase();
+            const isVideo = cleanUrl.endsWith('.mp4');
+
+            if (isVideo) {
+                container.innerHTML = `
+                    <video 
+                        src="${url}" 
+                        class="w-full h-full object-cover pointer-events-none block" 
+                        autoplay 
+                        loop 
+                        muted 
+                        playsinline 
+                        preload="auto">
+                    </video>
+                `;
+            } else {
+                container.innerHTML = `
+                    <img 
+                        src="${url}" 
+                        alt="Banner ArulzXD Store" 
+                        class="w-full h-full object-cover pointer-events-none block" 
+                        loading="eager" 
+                        fetchpriority="high" 
+                        decoding="async">
+                `;
+            }
+        }
+
         function maskInputVal(val) {
             if (!val) return '';
             if (val.includes('@')) {
@@ -742,6 +772,8 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            renderHeroBanner('https://cdn.larasxd.my.id/files/ArulzXD_Welcome_Banner_1080p60.mp4');
+
             const urlParams = new URLSearchParams(window.location.search);
             const refCode = urlParams.get('ref');
             const authError = urlParams.get('error');
