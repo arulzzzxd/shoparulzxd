@@ -4310,13 +4310,9 @@ app.post('/api/deposit-qrisv3', checkAuthSession, async (req, res) => {
 
                 const parsed = parseGopayCreate(gatewayRes.data);
         const invoiceId = parsed.invoiceId;
-        let qrImageUrl = parsed.imageUrl;
-        let qrString = parsed.qrString;
-
-        // Jangan panggil /qris/extract agar tidak menguras limit 100 req/hari Gorekk
-        if (!qrString && !qrImageUrl) {
-            qrString = generateDynamicQris(GOPAY_MERCHANT_STATIC_QR, totalPayAmount);
-        }
+        // QR dibuat lokal dari GOPAY_MERCHANT_STATIC_QR (seperti QRIS V2), bukan gambar/QR dari gorekk.web.id
+        let qrImageUrl = null;
+        let qrString = null;
 
         if (!invoiceId) {
             console.error('Response /qris/create tidak mengembalikan invoice_id:', JSON.stringify(gatewayRes.data)?.slice(0, 500));
@@ -4324,6 +4320,7 @@ app.post('/api/deposit-qrisv3', checkAuthSession, async (req, res) => {
         }
 
         const finalAmount = Number(parsed.total || totalPayAmount) || totalPayAmount;
+        qrString = generateDynamicQris(GOPAY_MERCHANT_STATIC_QR, finalAmount);
         let expiredAt = parsed.expiresAt ? new Date(parsed.expiresAt) : null;
         if (!expiredAt || isNaN(expiredAt.getTime())) expiredAt = new Date(Date.now() + expiresInSec * 1000);
 
