@@ -15,6 +15,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=Space+Grotesk:wght@700;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
     <script>
@@ -2082,15 +2083,50 @@
             if (qrString) {
                 renderQrFromString(qrString);
             } else if (qrImageUrl) {
-                const qrImg = document.createElement('img');
-                qrImg.alt = 'QRIS';
-                qrImg.referrerPolicy = 'no-referrer';
-                qrImg.className = 'w-[210px] h-[210px] object-contain';
-                qrImg.onerror = () => {
-                    qrContainer.innerHTML = '<p class="text-xs font-bold text-neoPink text-center">Gambar QRIS gagal dimuat.<br>Tutup lalu buat deposit ulang.</p>';
-                };
-                qrImg.src = qrImageUrl;
-                qrContainer.appendChild(qrImg);
+                // Gambar gateway diambil lewat proxy same-origin supaya tidak memblokir export canvas,
+                // lalu di-decode jadi string QRIS agar tampil sama seperti QRIS V1 & V2.
+                const proxyUrl = `/api/deposit-qrisv3/${encodeURIComponent(trx.orderId)}/qr-image`;
+                const orderAtRender = trx.orderId;
+                qrContainer.innerHTML = '<p class="text-xs font-bold text-black text-center">Memuat QRIS...</p>';
+                (async () => {
+                    try {
+                        const res = await fetch(proxyUrl, { credentials: 'same-origin' });
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+                        const bitmapUrl = URL.createObjectURL(await res.blob());
+                        const img = await new Promise((resolve, reject) => {
+                            const i = new Image();
+                            i.onload = () => resolve(i);
+                            i.onerror = () => reject(new Error('img load'));
+                            i.src = bitmapUrl;
+                        });
+                        if (activeDepositOrder && activeDepositOrder.orderId !== orderAtRender) return;
+
+                        let decoded = null;
+                        try {
+                            const c = document.createElement('canvas');
+                            c.width = img.naturalWidth; c.height = img.naturalHeight;
+                            const cx = c.getContext('2d', { willReadFrequently: true });
+                            cx.drawImage(img, 0, 0);
+                            const data = cx.getImageData(0, 0, c.width, c.height);
+                            const code = window.jsQR && jsQR(data.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+                            if (code && code.data && /^000201/.test(code.data)) decoded = code.data;
+                        } catch (e) { console.warn('Decode QR gagal:', e); }
+
+                        if (decoded) {
+                            URL.revokeObjectURL(bitmapUrl);
+                            renderQrFromString(decoded);
+                        } else {
+                            // Fallback: tampilkan gambar same-origin (tetap bisa diunduh)
+                            img.alt = 'QRIS';
+                            img.className = 'w-[210px] h-[210px] object-contain';
+                            qrContainer.innerHTML = '';
+                            qrContainer.appendChild(img);
+                        }
+                    } catch (e) {
+                        console.error('Gagal memuat QR V3:', e);
+                        qrContainer.innerHTML = '<p class="text-xs font-bold text-neoPink text-center">Gambar QRIS gagal dimuat.<br>Tutup lalu buat deposit ulang.</p>';
+                    }
+                })();
             } else {
                 qrContainer.innerHTML = '<p class="text-xs font-bold text-neoPink">Kode QRIS tidak tersedia</p>';
             }
@@ -2392,8 +2428,8 @@
            DENGAN BACKGROUND GEOMETRIS KAYA & LOGO PNG ASLI
            ========================================================= */
         async function downloadModalQris() {
-            const qrCanvas = document.querySelector('#modalQrContainer canvas');
-            const qrImg = document.querySelector('#modalQrContainer img');
+            let qrCanvas = document.querySelector('#modalQrContainer canvas');
+            let qrImg = document.querySelector('#modalQrContainer img');
             if (!qrCanvas && !qrImg) {
                 return Swal.fire({
                     icon: 'warning',
