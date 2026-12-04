@@ -520,14 +520,14 @@
                                     <i class="fa-solid fa-qrcode text-xl"></i>
                                 </div>
                             </button>
-                            <!-- QRIS V3 (OTOMATIS GOPAY MERCHANT) -->
+                            <!-- QRIS V3 (OTOMATIS ARULZXD PAY) -->
                             <button type="button" id="btnMethodQrisV3" onclick="selectQrisMethod('v3')" class="method-btn neo-btn-rect bg-white text-black p-4 text-left flex items-center justify-between">
                                 <div>
                                     <div class="text-xs font-black font-cyber uppercase flex flex-wrap items-center gap-1.5">
                                         <span>QRIS V3</span>
                                         <span class="bg-neoPurple border-2 border-black text-black text-[10px] font-black px-2 py-0.5 shadow-[1px_1px_0px_#000]">AUTO CEK</span>
                                     </div>
-                                    <p class="text-[11px] font-bold text-slate-800 mt-1.5">GoPay Merchant • tanpa upload bukti</p>
+                                    <p class="text-[11px] font-bold text-slate-800 mt-1.5">ArulzXD Pay • tanpa upload bukti</p>
                                 </div>
                                 <div class="w-11 h-11 bg-neoPurple border-2 border-black flex items-center justify-center shrink-0 ml-2 shadow-[2px_2px_0px_#000]">
                                     <i class="fa-solid fa-wand-magic-sparkles text-xl"></i>
@@ -1388,7 +1388,7 @@
             const step = steps[currentTutorialStep] || steps[0];
 
             const modeBadge = document.getElementById('tutorialModeBadge');
-            modeBadge.innerText = selectedQrisMethod === 'v2' ? 'PANDUAN QRIS V2' : 'PANDUAN QRIS V1';
+            modeBadge.innerText = selectedQrisMethod === 'v3' ? 'PANDUAN QRIS V3' : selectedQrisMethod === 'v2' ? 'PANDUAN QRIS V2' : 'PANDUAN QRIS V1';
 
             const stepTag = document.getElementById('tutorialStepTag');
             stepTag.innerText = `LANGKAH ${currentTutorialStep + 1}/4`;
@@ -2157,7 +2157,7 @@
             updateCountdownTick();
             depositCountdownInterval = setInterval(updateCountdownTick, 1000);
 
-            // QRIS V3 di-poll tiap 25 detik agar hemat limit 100 req/hari Gorekk
+            // QRIS V3 di-poll tiap 25 detik agar hemat kuota harian ArulzXD Pay (100 req/hari pada plan free)
             const isV3 = isQrisV3Transaction(activeDepositOrder || {});
             const pollMs = isV3 ? 25000 : 12000;
 
@@ -2451,7 +2451,7 @@
             const feeAmount = Math.max(0, totalAmount - baseSaldo);
             const isV2 = isQrisV2Transaction(activeDepositOrder || { orderId });
             const isV3 = isQrisV3Transaction(activeDepositOrder || { orderId });
-            const versionLabel = isV3 ? 'QRIS V3 • GOPAY MERCHANT' : isV2 ? 'QRIS V2 • VERIFIED' : 'QRIS V1 • INSTAN';
+            const versionLabel = isV3 ? 'QRIS V3 • ARULZXD PAY' : isV2 ? 'QRIS V2 • VERIFIED' : 'QRIS V1 • INSTAN';
 
             // Helper merender string SVG ke HTMLImageElement beresolusi tinggi
             function loadSvgImage(svgMarkup) {
