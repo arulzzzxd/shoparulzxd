@@ -1075,8 +1075,17 @@
             return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
         }
 
-        function calculateDepositFeeClient(amount) {
-            return { fee: 0, label: 'DITANGGUNG MERCHANT' };
+        // Fee mengikuti fee_amount & fee_payer dari gateway. Saldo masuk selalu sebesar nominal deposit (amount).
+        function getFeeInfo(trx) {
+            const fee = Number(trx?.feeAmount ?? trx?.gatewayFeeAmount ?? trx?.itemDetails?.fee ?? 0) || 0;
+            const payer = String(trx?.feePayer || trx?.gatewayFeePayer || trx?.itemDetails?.feePayer || 'merchant').toLowerCase();
+            const byMerchant = payer.includes('merchant');
+            return {
+                fee,
+                byMerchant,
+                payerLabel: byMerchant ? 'ditanggung merchant' : 'ditanggung Anda, sudah termasuk di total bayar',
+                payerShort: byMerchant ? 'Merchant' : 'Anda'
+            };
         }
 
         function updateSubtotalSummary() {
@@ -1084,8 +1093,8 @@
             document.getElementById('subtotalGatewayTag').innerText = 'QRIS';
             document.getElementById('subtotalMethodName').innerText = 'QRIS';
             document.getElementById('subtotalBaseAmount').innerText = formatRupiah(amount);
-            document.getElementById('subtotalRateHighlight').innerText = 'DITANGGUNG MERCHANT';
-            document.getElementById('subtotalExtraAmount').innerText = formatRupiah(0);
+            document.getElementById('subtotalRateHighlight').innerText = 'SESUAI GATEWAY';
+            document.getElementById('subtotalExtraAmount').innerText = 'Dihitung saat invoice dibuat';
             document.getElementById('subtotalGrandTotal').innerText = formatRupiah(amount);
         }
 
@@ -1693,10 +1702,9 @@
             document.getElementById('modalTitleVersion').innerText = 'INVOICE PEMBAYARAN QRIS';
             document.getElementById('modalOrderId').innerText = trx.orderId || '-';
             document.getElementById('modalAmountDisplay').innerText = formatRupiah(trx.amount);
-            const gatewayFee = Number(trx.feeAmount ?? trx.gatewayFeeAmount ?? trx.itemDetails?.fee ?? 0) || 0;
-            const feePayer = String(trx.feePayer || trx.gatewayFeePayer || trx.itemDetails?.feePayer || 'merchant').toLowerCase();
+            const feeInfo = getFeeInfo(trx);
             document.getElementById('modalSubAmountInfo').innerText =
-                `Saldo masuk: ${formatRupiah(depositAmount)} • Biaya layanan: ${formatRupiah(gatewayFee)}${feePayer === 'merchant' ? ' (ditanggung merchant)' : ''}`;
+                `Saldo masuk: ${formatRupiah(depositAmount)} • Biaya layanan: ${formatRupiah(feeInfo.fee)} (${feeInfo.payerLabel})`;
             const cardBadge = document.getElementById('modalCardBadge');
             cardBadge.innerText = 'QRIS • VERIFIKASI OTOMATIS';
             cardBadge.className = 'text-[10px] font-mono font-extrabold bg-neoCyan text-black px-2 py-0.5 border border-black';
@@ -1928,7 +1936,8 @@
             const totalAmount = Number(activeDepositOrder?.amount || 0);
             const baseSaldo = Number(activeDepositOrder?.itemDetails?.harga || activeDepositOrder?.depositAmount || totalAmount);
             // Biaya layanan mengikuti fee_amount dari gateway.
-            const feeAmount = Number(activeDepositOrder?.feeAmount ?? activeDepositOrder?.gatewayFeeAmount ?? activeDepositOrder?.itemDetails?.fee ?? Math.max(0, totalAmount - baseSaldo)) || 0;
+            const cardFeeInfo = getFeeInfo(activeDepositOrder);
+            const feeAmount = cardFeeInfo.fee;
             const versionLabel = 'QRIS • ARULZXD STORE';
 
             // Helper merender string SVG ke HTMLImageElement beresolusi tinggi
@@ -2236,7 +2245,7 @@
             ctx.fillText(`Saldo Masuk: ${formatRupiah(baseSaldo)}`, cardX + 86, payBoxY + 112);
 
             ctx.textAlign = 'right';
-            ctx.fillText(`Biaya Layanan: ${formatRupiah(feeAmount)}`, cardX + cardW - 86, payBoxY + 112);
+            ctx.fillText(`Biaya (${cardFeeInfo.payerShort}): ${formatRupiah(feeAmount)}`, cardX + cardW - 86, payBoxY + 112);
 
             ctx.strokeStyle = '#000000';
             ctx.lineWidth = 4;
