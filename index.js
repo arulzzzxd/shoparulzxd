@@ -53,160 +53,105 @@ const TELEGRAM_BOT_USERNAME = (process.env.TELEGRAM_BOT_USERNAME || '').replace(
 const TELEGRAM_CLIENT_ID = process.env.TELEGRAM_CLIENT_ID || '';
 const TELEGRAM_CLIENT_SECRET = process.env.TELEGRAM_CLIENT_SECRET || '';
 
-// Paywuz
-const PAYWUZ_API_KEY = process.env.PAYWUZ_API_KEY;
-const PAYWUZ_BASE_URL = process.env.PAYWUZ_BASE_URL || "https://api.paywuz.id/v2";
-const PAYWUZ_HEADERS = {
-    "Authorization": `Bearer ${PAYWUZ_API_KEY}`,
-    "Content-Type": "application/json"
-};
+// Channel wajib join sebelum memakai bot (bot harus menjadi admin di channel agar bisa cek member).
+// TELEGRAM_CHANNEL_ID: @username channel atau ID numerik (-100...). TELEGRAM_CHANNEL_URL: link join (https://t.me/...).
+const TELEGRAM_CHANNEL_ID = (() => {
+    const raw = (process.env.TELEGRAM_CHANNEL_ID || '').trim();
+    if (!raw) return '';
+    return /^-?\d+$/.test(raw) || raw.startsWith('@') ? raw : `@${raw}`;
+})();
+const TELEGRAM_CHANNEL_URL = (process.env.TELEGRAM_CHANNEL_URL || '').trim()
+    || (TELEGRAM_CHANNEL_ID.startsWith('@') ? `https://t.me/${TELEGRAM_CHANNEL_ID.slice(1)}` : '');
+// Secret header webhook Telegram: dipakai memastikan request benar-benar berasal dari Telegram.
+const TELEGRAM_WEBHOOK_SECRET = (process.env.TELEGRAM_WEBHOOK_SECRET || '').trim()
+    || crypto.createHash('sha256').update(`tg-webhook:${process.env.TELEGRAM_BOT_TOKEN || ''}`).digest('hex').slice(0, 48);
+// Hanya jenis notifikasi ini yang dikirim lewat bot: transaksi (berhasil/batal) dan sistem (update).
+const TELEGRAM_NOTIF_TYPES = ['transaksi', 'sistem'];
 
-// ArulzXD Pay QRIS V3 (https://haqqiofficial.web.id/api/v1)
-const ARULZXD_PAY_API_KEY = (process.env.ARULZXD_PAY_API_KEY || process.env.GOPAY_MERCHANT_API_KEY || '').trim();
-const ARULZXD_PAY_BASE_URL = (process.env.ARULZXD_PAY_BASE_URL || 'https://haqqiofficial.web.id/api/v1').replace(/\/$/, '');
-const ARULZXD_PAY_WEBHOOK_SECRET = (process.env.ARULZXD_PAY_WEBHOOK_SECRET || '').trim();
+// Gateway deposit tunggal: QRIS ArulzXD Pay.
+// AXP_BASE_URL adalah origin gateway; endpoint API berada di /api/v1.
+const AXP_BASE_URL = (process.env.AXP_BASE_URL || 'https://www.haqqiofficial.web.id').replace(/\/+$/, '');
+const AXP_API_BASE_URL = `${AXP_BASE_URL}/api/v1`;
+const AXP_API_KEY = (process.env.AXP_API_KEY || process.env.ARULZXD_PAY_API_KEY || process.env.GOPAY_MERCHANT_API_KEY || '').trim();
+const MERCHANT_WEBHOOK_SECRET = (process.env.MERCHANT_WEBHOOK_SECRET || process.env.ARULZXD_PAY_WEBHOOK_SECRET || '').trim();
 
-
-// ===== Helper ArulzXD Pay QRIS V3 (Hemat Kuota & Anti-Reset Serverless) =====
-const ARULZXD_PAY_ORIGIN = (() => { try { return new URL(ARULZXD_PAY_BASE_URL).origin; } catch { return ''; } })();
+// Alias internal untuk menjaga kompatibilitas data transaksi lama selama migrasi.
 const arulzPayHeaders = (includeJson = false) => ({
     ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
-    'x-api-key': ARULZXD_PAY_API_KEY
+    'x-api-key': AXP_API_KEY
 });
 
-function looksLikeQrisString(v) {
-    return typeof v === 'string' && /^000201\d{2}/.test(v.trim()) && v.trim().length > 40;
-}
-
-function deepFind(obj, keys, test = () => true, depth = 0) {
-    if (!obj || typeof obj !== 'object' || depth > 5) return null;
-    for (const keyTarget of keys) {
-        for (const [k, v] of Object.entries(obj)) {
-            if (k.toLowerCase() === keyTarget && test(v)) return v;
-        }
-    }
-    for (const v of Object.values(obj)) {
-        if (v && typeof v === 'object') {
-            const found = deepFind(v, keys, test, depth + 1);
-            if (found !== null && found !== undefined) return found;
-        }
-    }
-    return null;
-}
-
-function resolveArulzPayUrl(u) {
-    if (!u || typeof u !== 'string') return null;
-    if (/^data:image\//i.test(u) || /^https?:\/\//i.test(u)) return u;
-    if (u.startsWith('//')) return 'https:' + u;
-    if (u.startsWith('/')) return ARULZXD_PAY_ORIGIN + u;
-    return `${ARULZXD_PAY_ORIGIN}/${u}`;
-}
-
 function parseArulzPayCreate(body) {
-    const payload = body?.data || body || {};
-    // Prioritaskan invoice_id terlebih dahulu sebelum key 'id' umum
-    const invoiceId = deepFind(
-        payload,
-        ['invoice_id', 'invoiceid', 'trx_id', 'transaction_id', 'id'],
-        v => (typeof v === 'string' && v.trim().length > 0 && v !== 'true' && v !== 'false') || typeof v === 'number'
-    );
-    const qrString = deepFind(
-        payload,
-        ['qr_string', 'qrstring', 'qris_string', 'qrisstring', 'qris', 'qr', 'qr_content', 'content', 'payload'],
-        looksLikeQrisString
-    );
-    let image = deepFind(
-        payload,
-        ['image_url', 'imageurl', 'qr_url', 'qrurl', 'qr_image', 'qrimage', 'image', 'qris_url', 'url'],
-        v => typeof v === 'string' && v.length > 3 && !looksLikeQrisString(v)
-    );
-    if (image && !/^(https?:|data:|\/)/i.test(image) && /^[A-Za-z0-9+/=\s]{200,}$/.test(image)) {
-        image = `data:image/png;base64,${image.replace(/\s/g, '')}`;
-    }
-    const total = deepFind(payload, ['total_amount', 'totalamount', 'amount', 'nominal'], v => !isNaN(Number(v)));
-    const expiresAt = deepFind(payload, ['expires_at', 'expiresat', 'expired_at', 'expiredat'], v => typeof v === 'string' || typeof v === 'number');
+    const root = body && typeof body === 'object' ? body : {};
+    const payload = root.data && typeof root.data === 'object' ? root.data : root;
+    const pick = (key, fallback = null) => payload[key] ?? root[key] ?? fallback;
 
     return {
-        invoiceId: invoiceId != null ? String(invoiceId).trim() : null,
-        qrString: qrString ? String(qrString).trim() : null,
-        imageUrl: resolveArulzPayUrl(image),
-        total: total != null ? Number(total) : null,
-        expiresAt
+        invoiceId: pick('invoice_id') != null ? String(pick('invoice_id')).trim() : null,
+        referenceId: pick('reference_id') != null ? String(pick('reference_id')).trim() : null,
+        qrString: pick('qris_string') ? String(pick('qris_string')).trim() : null,
+        paymentUrl: pick('payment_url') ? String(pick('payment_url')).trim() : null,
+        amount: Number(pick('amount')) || null,
+        totalAmount: Number(pick('total_amount')) || null,
+        feeAmount: Number(pick('fee_amount')) || 0,
+        feePayer: String(pick('fee_payer', 'merchant') || 'merchant').toLowerCase(),
+        walletCredit: Number(pick('wallet_credit')) || null,
+        uniqueCode: Number(pick('unique_code')) || 0,
+        status: String(pick('status', 'pending') || 'pending').toLowerCase(),
+        expiresAt: pick('expired_at') || pick('expires_at') || null
     };
 }
 
-// Throttle berbasis MongoDB (aman untuk Vercel Serverless, minimal 25 detik per cek)
-const ARULZXD_PAY_MIN_CHECK_INTERVAL_MS = 25000;
-
 async function checkArulzPayInvoiceStatus(orderId, invoiceId) {
-    if (!invoiceId) {
-        console.warn(`⚠️ QRIS V3 ${orderId}: gatewayInvoiceId kosong, tidak bisa cek ke ArulzXD Pay.`);
-        return null;
-    }
+    if (!invoiceId) return null;
 
     const now = new Date();
-    const minAllowedTime = new Date(now.getTime() - ARULZXD_PAY_MIN_CHECK_INTERVAL_MS);
-
-    // Atomic lock di DB: cegah request paralel / spam melebihi 1x per 25 detik
+    const minimumIntervalMs = 45000;
+    const minimumAllowedTime = new Date(now.getTime() - minimumIntervalMs);
     const lockDoc = await TransactionV2.findOneAndUpdate(
         {
             orderId,
             status: 'pending',
             $or: [
-                { updatedAt: { $lte: minAllowedTime } },
+                { updatedAt: { $lte: minimumAllowedTime } },
                 { updatedAt: { $exists: false } }
             ]
         },
         { $set: { updatedAt: now } },
         { returnDocument: 'after' }
     );
-
-    if (!lockDoc) {
-        return null; // Masih dalam masa jeda 25 detik
-    }
+    if (!lockDoc) return null;
 
     try {
-        const encodedInv = encodeURIComponent(invoiceId);
-        let invRes;
-        try {
-            // Endpoint cek status ringan sesuai docs: GET /qris/status/:invoiceId
-            invRes = await axios.get(`${ARULZXD_PAY_BASE_URL}/qris/status/${encodedInv}`, {
-                headers: arulzPayHeaders(),
-                timeout: 12000
-            });
-        } catch (statusErr) {
-            if (statusErr.response?.status === 404) {
-                // Fallback ke endpoint detail invoice sesuai docs: GET /qris/invoice/:invoiceId
-                invRes = await axios.get(`${ARULZXD_PAY_BASE_URL}/qris/invoice/${encodedInv}`, {
-                    headers: arulzPayHeaders(),
-                    timeout: 12000
-                });
-            } else {
-                throw statusErr;
-            }
+        const invoiceResponse = await requestAxpApi({
+            method: 'get',
+            url: `${AXP_API_BASE_URL}/qris/invoice/${encodeURIComponent(invoiceId)}`,
+            headers: arulzPayHeaders(),
+            timeout: 12000
+        });
+        const raw = invoiceResponse.data || {};
+        if (raw.success === false || raw.status === false) {
+            const providerError = new Error(raw.message || 'Gagal mengambil status invoice QRIS.');
+            providerError.response = {
+                status: raw.error_code === 'RATE_LIMIT_EXCEEDED' ? 429 : (invoiceResponse.status >= 400 ? invoiceResponse.status : 400),
+                data: raw
+            };
+            throw providerError;
         }
-
-        const raw = invRes.data || {};
-        const invData = raw.data || raw;
-
-        const rawStatus = invData?.status || raw?.status || deepFind(
-            invData,
-            ['status', 'payment_status', 'transaction_status', 'invoice_status', 'state'],
-            v => typeof v === 'string' && v.trim().length > 0
-        );
-
-        console.log(`🔍 [QRIS V3 CHECK] Order: ${orderId} | Invoice: ${invoiceId} | Status Gateway:`, rawStatus);
-        return rawStatus || null;
-    } catch (err) {
-        if (err.response?.status === 429) {
-            // Jika terkena 429 (QUOTA_EXCEEDED), tunda pengecekan berikutnya selama 60 detik di DB
+        const payload = raw.data && typeof raw.data === 'object' ? raw.data : raw;
+        const status = payload.status || raw.status;
+        return typeof status === 'string' ? status : null;
+    } catch (error) {
+        const responseData = error.response?.data || {};
+        if (error.response?.status === 429 || responseData.error_code === 'RATE_LIMIT_EXCEEDED') {
+            const cooldown = Math.max(45, Number(responseData.rate_limit?.cooldown_seconds) || 90);
             await TransactionV2.updateOne(
                 { orderId },
-                { $set: { updatedAt: new Date(Date.now() + 35000) } }
+                { $set: { updatedAt: new Date(Date.now() + (cooldown - minimumIntervalMs / 1000) * 1000) } }
             );
-            console.warn(`⏳ QRIS V3 ${orderId}: gateway 429 (${err.response?.data?.message || 'QUOTA_EXCEEDED'}), tunda cek 60 detik`);
+            console.warn(`⏳ QRIS ${orderId}: batas request tercapai; pengecekan ditunda ${cooldown} detik.`);
         } else {
-            console.warn(`⚠️ Gagal cek status QRIS V3 untuk ${orderId}:`, err.response?.data?.message || err.message);
+            console.warn(`⚠️ Gagal memeriksa invoice QRIS ${orderId}:`, responseData.message || error.message);
         }
         return null;
     }
@@ -226,11 +171,15 @@ const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL || `${BASE_URL}/auth
 const REQUIRED_ENV = [
     'MONGODB_URI', 'JWT_SECRET', 'SESSION_SECRET', 'OWNER_EMAIL',
     'SMTP_USER', 'SMTP_PASS', 'TELEGRAM_BOT_TOKEN', 'TELEGRAM_ADMIN_CHAT_ID', 'TELEGRAM_BOT_USERNAME',
-    'TELEGRAM_CLIENT_ID', 'TELEGRAM_CLIENT_SECRET',
-    'PAYWUZ_API_KEY', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET',
+    'TELEGRAM_CLIENT_ID', 'TELEGRAM_CLIENT_SECRET', 'TELEGRAM_CHANNEL_ID',
+    'AXP_API_KEY', 'MERCHANT_WEBHOOK_SECRET', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET',
     'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'
 ];
-const MISSING_ENV = REQUIRED_ENV.filter((key) => !process.env[key]);
+const MISSING_ENV = REQUIRED_ENV.filter((key) => {
+    if (key === 'AXP_API_KEY') return !AXP_API_KEY;
+    if (key === 'MERCHANT_WEBHOOK_SECRET') return !MERCHANT_WEBHOOK_SECRET;
+    return !process.env[key];
+});
 if (MISSING_ENV.length > 0) {
     console.warn('⚠️ Environment variable belum diisi:', MISSING_ENV.join(', '));
 }
@@ -510,6 +459,79 @@ const cacheSchemaV2 = new mongoose.Schema({
 
 const CacheV2 = mongoose.models.CacheV2 || mongoose.model('CacheV2', cacheSchemaV2);
 
+// Penyimpanan kuota global API QRIS: 2 request / 90 detik lintas instance.
+const axpRateLimitSchema = new mongoose.Schema({
+    key: { type: String, required: true, unique: true },
+    timestamps: { type: [Date], default: [] },
+    lastRequestToken: { type: String, default: '' },
+    updatedAt: { type: Date, default: Date.now, expires: 180 }
+}, { versionKey: false });
+const AxpRateLimit = mongoose.models.AxpRateLimit || mongoose.model('AxpRateLimit', axpRateLimitSchema);
+
+async function reserveAxpApiSlot() {
+    const now = new Date();
+    const requestToken = crypto.randomBytes(16).toString('hex');
+    const windowMs = 90 * 1000;
+    const cutoff = new Date(now.getTime() - windowMs);
+    const record = await AxpRateLimit.findOneAndUpdate(
+        { key: 'global-qris-api' },
+        [
+            { $set: { timestamps: { $filter: {
+                input: { $ifNull: ['$timestamps', []] },
+                as: 'stamp',
+                cond: { $gt: ['$$stamp', cutoff] }
+            } } } },
+            { $set: { _allowRequest: { $lt: [{ $size: { $ifNull: ['$timestamps', []] } }, 2] } } },
+            { $set: {
+                timestamps: {
+                    $cond: [
+                        '$_allowRequest',
+                        { $concatArrays: [{ $ifNull: ['$timestamps', []] }, [now]] },
+                        { $ifNull: ['$timestamps', []] }
+                    ]
+                },
+                lastRequestToken: { $cond: ['$_allowRequest', requestToken, { $ifNull: ['$lastRequestToken', ''] }] },
+                updatedAt: now
+            } },
+            { $unset: '_allowRequest' }
+        ],
+        { upsert: true, new: true }
+    );
+
+    const timestamps = (record?.timestamps || []).map(value => new Date(value));
+    const allowed = record?.lastRequestToken === requestToken;
+    const oldest = timestamps[0] || now;
+    const cooldownSeconds = allowed ? 0 : Math.max(1, Math.ceil((windowMs - (now.getTime() - oldest.getTime())) / 1000));
+    return {
+        allowed,
+        rateLimit: {
+            limit: 2,
+            window_seconds: 90,
+            cooldown_seconds: cooldownSeconds,
+            reset_at: new Date(oldest.getTime() + windowMs).toISOString()
+        }
+    };
+}
+
+async function requestAxpApi(config) {
+    const quota = await reserveAxpApiSlot();
+    if (!quota.allowed) {
+        const error = new Error(`Batas akun adalah 2 request dalam 90 detik. Tunggu ${quota.rateLimit.cooldown_seconds} detik sebelum mencoba lagi.`);
+        error.response = {
+            status: 429,
+            data: {
+                success: false,
+                error_code: 'RATE_LIMIT_EXCEEDED',
+                message: error.message,
+                rate_limit: quota.rateLimit
+            }
+        };
+        throw error;
+    }
+    return axios({ timeout: 15000, ...config });
+}
+
+
 // VOUCHER SCHEMA V2
 const voucherSchemaV2 = new mongoose.Schema({
     code: { type: String, required: true, unique: true, uppercase: true },
@@ -528,14 +550,16 @@ const VoucherV2 = mongoose.models.VoucherV2 || mongoose.model('VoucherV2', vouch
 const transactionSchemaV2 = new mongoose.Schema({
     orderId: { type: String, required: true, unique: true },
     gatewayInvoiceId: { type: String, default: null, index: true },
+    gatewayReferenceId: { type: String, default: null, index: true },
+    paymentUrl: { type: String, default: null },
+    gatewayFeeAmount: { type: Number, default: 0 },
+    gatewayFeePayer: { type: String, default: 'merchant' },
+    gatewayWalletCredit: { type: Number, default: null },
     amount: { type: Number, required: true },
-    paymentNumber: { type: String, default: null }, 
+    paymentNumber: { type: String, default: null },
     qrImageUrl: { type: String, default: null },
     paymentMethod: { type: String, default: "QRIS" },
-    qrisVersion: { type: String, default: "v1" },
-    proofImage: { type: String, default: null },
-    proofUploadedAt: { type: Date, default: null },
-    type: { type: String, enum: ['PURCHASE', 'DEPOSIT'], default: 'PURCHASE' },
+        type: { type: String, enum: ['PURCHASE', 'DEPOSIT'], default: 'PURCHASE' },
     userEmail: { type: String, default: null, index: true },
     status: { type: String, default: "pending" },
     itemDetails: {
@@ -870,7 +894,7 @@ async function sendNotificationEmail(toEmail, title, message, linkUrl = null, ex
 }
 
 // HELPER KIRIM PRIVATE CHAT BOT TELEGRAM KE USER (DENGAN FALLBACK PLAIN TEXT)
-async function sendTelegramUserPrivateMessage(chatId, title, message, linkUrl = null) {
+async function sendTelegramUserPrivateMessage(chatId, title, message, linkUrl = null, notifType = 'info') {
     if (!TELEGRAM_BOT_TOKEN || !chatId) return false;
 
     const cleanChatId = String(chatId).trim();
@@ -879,15 +903,15 @@ async function sendTelegramUserPrivateMessage(chatId, title, message, linkUrl = 
     const escapeHtml = (str) => String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/>/g, '&gt;');
+
+    const icon = notifType === 'transaksi' ? '🧾' : '📢';
+    const buttonText = notifType === 'transaksi' ? '🧾 Lihat Riwayat Transaksi' : '🔔 Buka Pusat Notifikasi';
 
     const htmlText = [
-        `🔔 <b>${escapeHtml(title)}</b>`,
+        `${icon} <b>${escapeHtml(title)}</b>`,
         `━━━━━━━━━━━━━━━━━━━━`,
-        `${escapeHtml(message)}`,
-        `━━━━━━━━━━━━━━━━━━━━`,
-        `🌐 <a href="${escapeHtml(finalUrl)}">Buka Pusat Notifikasi</a>`
+        `${escapeHtml(message)}`
     ].join('\n');
 
     try {
@@ -895,12 +919,13 @@ async function sendTelegramUserPrivateMessage(chatId, title, message, linkUrl = 
             chat_id: cleanChatId,
             text: htmlText,
             parse_mode: 'HTML',
-            disable_web_page_preview: true
+            disable_web_page_preview: true,
+            reply_markup: { inline_keyboard: [[{ text: buttonText, url: finalUrl }]] }
         }, { timeout: 6000 });
         return true;
     } catch (err) {
         try {
-            const plainText = `🔔 ${title}\n━━━━━━━━━━━━━━━━━━━━\n${message}\n━━━━━━━━━━━━━━━━━━━━\n🌐 ${finalUrl}`;
+            const plainText = `${icon} ${title}\n━━━━━━━━━━━━━━━━━━━━\n${message}\n\n${finalUrl}`;
             await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
                 chat_id: cleanChatId,
                 text: plainText,
@@ -952,10 +977,10 @@ async function dispatchNotificationToUsers(notifDoc) {
                 const tgChatId = (u.telegramChatId && String(u.telegramChatId).trim())
                     || (u.provider === 'telegram' && u.providerId ? String(u.providerId).trim() : null);
 
-                if (tgChatId && u.telegramNotifEnabled !== false && !sentChatIds.has(tgChatId)) {
+                if (TELEGRAM_NOTIF_TYPES.includes(notifDoc.type) && tgChatId && u.telegramNotifEnabled !== false && !sentChatIds.has(tgChatId)) {
                     sentChatIds.add(tgChatId);
                     tasks.push(
-                        sendTelegramUserPrivateMessage(tgChatId, notifDoc.title, notifDoc.message, targetLink)
+                        sendTelegramUserPrivateMessage(tgChatId, notifDoc.title, notifDoc.message, targetLink, notifDoc.type)
                             .then((ok) => { if (ok) telegramSent++; })
                     );
                 }
@@ -1006,55 +1031,46 @@ function getUserIdentifier(req) {
     return req.ip; 
 }
 
-const STATIC_QRIS_V2_BASE = "00020101021126570011ID.DANA.WWW011893600915396562113302099656211330303UMI51440014ID.CO.QRIS.WWW0215ID10254420078250303UMI5204481453033605802ID5914IDZHARUL STORE600409146105531936304C1E4";
+// Notifikasi hasil transaksi (berhasil / dibatalkan / kedaluwarsa) -> halaman notifikasi + email + bot Telegram.
+async function notifyTransactionResult(trx, kind) {
+    try {
+        if (!trx) return;
+        const email = String(trx.userEmail || trx.itemDetails?.buyer || '').toLowerCase().trim();
+        if (!email || !email.includes('@')) return;
 
-function calcCRC16(str) {
-    let crc = 0xFFFF;
-    for (let c = 0; c < str.length; c++) {
-        crc ^= str.charCodeAt(c) << 8;
-        for (let i = 0; i < 8; i++) {
-            if (crc & 0x8000) {
-                crc = (crc << 1) ^ 0x1021;
-            } else {
-                crc = crc << 1;
-            }
+        const isDeposit = String(trx.type || '').toUpperCase() === 'DEPOSIT';
+        const amount = Number(isDeposit ? (trx.itemDetails?.harga || trx.amount) : trx.amount) || 0;
+        const rp = `Rp ${amount.toLocaleString('id-ID')}`;
+        const qty = Number(trx.itemDetails?.qty) || 1;
+        const label = isDeposit
+            ? `Deposit saldo ${rp}`
+            : `Pembelian ${trx.itemDetails?.nama || 'produk'}${qty > 1 ? ` (x${qty})` : ''} senilai ${rp}`;
+
+        let title;
+        let message;
+        if (kind === 'success') {
+            title = 'Transaksi Berhasil!';
+            message = `${label} (${trx.orderId}) berhasil. Terima kasih telah berbelanja di ArulzXD Store.`;
+        } else if (kind === 'expired') {
+            title = 'Transaksi Dibatalkan';
+            message = `${label} (${trx.orderId}) dibatalkan otomatis karena melewati batas waktu pembayaran.`;
+        } else {
+            title = 'Transaksi Dibatalkan';
+            message = `${label} (${trx.orderId}) telah dibatalkan.`;
         }
+
+        const notifDoc = await NotifikasiV2.create({
+            title,
+            message,
+            type: 'transaksi',
+            link: '/riwayat',
+            targetEmail: email,
+            createdBy: 'Sistem'
+        });
+        await dispatchNotificationToUsers(notifDoc);
+    } catch (err) {
+        console.error('⚠️ Gagal membuat notifikasi transaksi:', err.message);
     }
-    let hex = (crc & 0xFFFF).toString(16).toUpperCase();
-    return hex.padStart(4, '0');
-}
-
-function generateDynamicQris(staticQris, nominal) {
-    // 1. Hapus 4 karakter CRC lama di akhir (setelah tag 6304)
-    let qrisWithoutCrc = staticQris.slice(0, -4);
-
-    // 2. Ubah Point of Initiation Method dari Statis (010211) menjadi Dinamis (010212)
-    qrisWithoutCrc = qrisWithoutCrc.replace("010211", "010212");
-
-    // 3. Buat Tag 54 (Transaction Amount)
-    const amountStr = String(Math.floor(Number(nominal)));
-    const amountLen = String(amountStr.length).padStart(2, '0');
-    const tag54 = `54${amountLen}${amountStr}`;
-
-    // 4. Sisipkan Tag 54 tepat sebelum Tag 5802ID (Country Code)
-    const countryTagIndex = qrisWithoutCrc.indexOf("5802ID");
-    if (countryTagIndex !== -1) {
-        qrisWithoutCrc =
-            qrisWithoutCrc.slice(0, countryTagIndex) +
-            tag54 +
-            qrisWithoutCrc.slice(countryTagIndex);
-    } else {
-        // Fallback jika 5802ID tidak ditemukan, sisipkan sebelum 6304
-        const crcTagIndex = qrisWithoutCrc.lastIndexOf("6304");
-        qrisWithoutCrc =
-            qrisWithoutCrc.slice(0, crcTagIndex) +
-            tag54 +
-            qrisWithoutCrc.slice(crcTagIndex);
-    }
-
-    // 5. Hitung ulang CRC16-CCITT dan tempelkan di akhir
-    const newCrc = calcCRC16(qrisWithoutCrc);
-    return qrisWithoutCrc + newCrc;
 }
 
 async function sendTelegramNotification(username, userEmail, messageText) {
@@ -1096,79 +1112,16 @@ async function ensureTelegramWebhook() {
     }
     try {
         const webhookUrl = `${BASE_URL}/api/telegram/webhook`;
-        const infoRes = await axios.get(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getWebhookInfo`, {
-            timeout: 5000
-        });
-        if (infoRes.data?.result?.url !== webhookUrl) {
-            await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook`, {
-                url: webhookUrl,
-                allowed_updates: ['message', 'callback_query']
-            }, { timeout: 5000 });
-            console.log('✅ Telegram Webhook otomatis terdaftar:', webhookUrl);
-        }
+        // Selalu didaftarkan ulang sekali per proses agar secret_token ikut terpasang.
+        await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook`, {
+            url: webhookUrl,
+            secret_token: TELEGRAM_WEBHOOK_SECRET,
+            allowed_updates: ['message', 'callback_query']
+        }, { timeout: 5000 });
+        console.log('✅ Telegram Webhook otomatis terdaftar:', webhookUrl);
         telegramWebhookRegistered = true;
     } catch (err) {
         console.error('⚠️ Gagal auto-set Telegram webhook:', err.message);
-    }
-}
-
-async function sendTelegramDepositProof(trx, username, imageBuffer, mimeType) {
-    if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_ADMIN_CHAT_ID) return;
-    await ensureTelegramWebhook();
-
-    const escapeHtml = (str) => String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-
-    const nominalFormatted = new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        minimumFractionDigits: 0
-    }).format(trx.amount);
-
-    const caption = `
-🧾 <b>BUKTI PEMBAYARAN DEPOSIT QRIS V2</b>
-━━━━━━━━━━━━━━━━━━━━
-🆔 <b>Order ID:</b> <code>${escapeHtml(trx.orderId)}</code>
-👤 <b>User:</b> ${escapeHtml(username)}
-📧 <b>Email:</b> <code>${escapeHtml(trx.userEmail)}</code>
-📱 <b>No. HP:</b> ${escapeHtml(trx.itemDetails?.phone || '-')}
-💰 <b>Nominal:</b> <b>${nominalFormatted}</b>
-⏳ <b>Status:</b> MENUNGGU KONFIRMASI ADMIN
-━━━━━━━━━━━━━━━━━━━━
-Pilih tindakan di bawah ini atau cek melalui Web Admin:
-    `.trim();
-
-    const replyMarkup = {
-        inline_keyboard: [
-            [
-                { text: "✅ Konfirmasi Deposit", callback_data: `dep_approve_${trx.orderId}` },
-                { text: "❌ Tolak / Cancel", callback_data: `dep_cancel_${trx.orderId}` }
-            ],
-            [
-                { text: "🌐 Buka Panel Admin", url: `${BASE_URL}/admin` }
-            ]
-        ]
-    };
-
-    try {
-        const formData = new FormData();
-        const ext = mime.extension(mimeType) || 'jpg';
-        const blob = new Blob([imageBuffer], { type: mimeType });
-
-        formData.append('chat_id', TELEGRAM_ADMIN_CHAT_ID);
-        formData.append('photo', blob, `bukti-${trx.orderId}.${ext}`);
-        formData.append('caption', caption);
-        formData.append('parse_mode', 'HTML');
-        formData.append('reply_markup', JSON.stringify(replyMarkup));
-
-        await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, {
-            method: 'POST',
-            body: formData
-        });
-    } catch (err) {
-        console.error('❌ Gagal kirim foto bukti deposit ke Telegram:', err.message);
     }
 }
 
@@ -1177,89 +1130,6 @@ function sanitizeReturnTo(rawUrl, fallback = '/dashboard') {
     const trimmed = rawUrl.trim();
     if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return fallback;
     return trimmed;
-}
-
-async function approveDepositQrisV2(orderId, adminSource = 'Web Admin') {
-    const trx = await TransactionV2.findOne({ orderId });
-    if (!trx) return { ok: false, message: 'Transaksi tidak ditemukan.' };
-
-    const currentStatus = (trx.status || '').toLowerCase();
-    if (['success', 'settlement', 'paid', 'settled'].includes(currentStatus)) {
-        return { ok: false, message: 'Transaksi ini sudah dikonfirmasi sebelumnya.' };
-    }
-    if (['cancelled', 'failed', 'expired'].includes(currentStatus)) {
-        return { ok: false, message: 'Transaksi ini sudah dibatalkan sebelumnya.' };
-    }
-
-    const depositAmount = Number(trx.itemDetails?.harga || trx.amount || 0);
-    if (trx.userEmail && depositAmount > 0) {
-        await UserV2.findOneAndUpdate(
-            { email: trx.userEmail.toLowerCase().trim() },
-            { $inc: { saldo: depositAmount } }
-        );
-    }
-
-    trx.status = 'success';
-    trx.updatedAt = new Date();
-    await trx.save();
-    await deleteCache(`trx_${orderId}`);
-
-    return {
-        ok: true,
-        message: `Deposit ${orderId} sebesar Rp ${depositAmount.toLocaleString('id-ID')} berhasil dikonfirmasi (${adminSource})!`,
-        trx
-    };
-}
-
-async function cancelDepositQrisV2(orderId, cancelledBy = 'Admin') {
-    const trx = await TransactionV2.findOne({ orderId });
-    if (!trx) return { ok: false, message: 'Transaksi tidak ditemukan.' };
-
-    const currentStatus = (trx.status || '').toLowerCase();
-    if (['success', 'settlement', 'paid', 'settled'].includes(currentStatus)) {
-        return { ok: false, message: 'Transaksi sudah sukses, tidak dapat dibatalkan.' };
-    }
-    if (currentStatus === 'cancelled') {
-        return { ok: false, message: 'Transaksi sudah dibatalkan sebelumnya.' };
-    }
-
-    trx.status = 'cancelled';
-    trx.updatedAt = new Date();
-    await trx.save();
-    await deleteCache(`trx_${orderId}`);
-
-    return {
-        ok: true,
-        message: `Deposit ${orderId} telah dibatalkan oleh ${cancelledBy}.`,
-        trx
-    };
-}
-
-async function axiosPaywuzWithRetry(config, maxRetries = 3, delayMs = 1500) {
-    for (let i = 0; i < maxRetries; i++) {
-        try {
-            return await axios({
-                timeout: 15000,
-                ...config
-            });
-        } catch (error) {
-            const status = error.response?.status;
-            const isLastAttempt = i === maxRetries - 1;
-
-            const isNetworkOrTimeout = !error.response || error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
-            const isRetryableStatus = status === 429 || (status >= 500 && status < 600);
-            const shouldRetry = isNetworkOrTimeout || isRetryableStatus;
-
-            if (shouldRetry && !isLastAttempt) {
-                const reason = status ? `HTTP ${status}` : (error.code || 'Network/Timeout Error');
-                console.warn(`⚠️ Gateway gagal (${reason}). Retry ke-${i + 1} dalam ${delayMs}ms...`);
-                await new Promise(resolve => setTimeout(resolve, delayMs));
-                delayMs *= 2;
-            } else {
-                throw error;
-            }
-        }
-    }
 }
 
 function isValidIndonesianPhone(phone) {
@@ -1280,109 +1150,19 @@ function normalizeGatewayStatus(rawStatus) {
     return st || 'pending';
 }
 
-async function processQrisV1Settlement(orderId, rawGatewayStatus) {
+// Penyelesaian invoice QRIS tunggal (idempoten untuk mencegah saldo ganda).
+async function processAxpQrisSettlement(orderId, rawGatewayStatus) {
     const normalizedStatus = normalizeGatewayStatus(rawGatewayStatus);
 
-    // 1. Jika status belum settlement (misal expired/cancelled), update status saja
     if (normalizedStatus !== 'settlement') {
         if (normalizedStatus === 'expired' || normalizedStatus === 'cancelled') {
-            await TransactionV2.findOneAndUpdate(
+            const changedTrx = await TransactionV2.findOneAndUpdate(
                 { orderId, status: { $nin: [...SETTLED_STATUSES, 'expired', 'cancelled'] } },
-                { $set: { status: normalizedStatus, updatedAt: new Date() } }
-            );
-            await deleteCache(`trx_${orderId}`);
-        }
-        return await TransactionV2.findOne({ orderId }).lean();
-    }
-
-    // 2. Klaim transaksi secara ATOMIK hanya jika belum pernah di-settle sebelumnya
-    const claimedTrx = await TransactionV2.findOneAndUpdate(
-        {
-            orderId,
-            status: { $nin: SETTLED_STATUSES }
-        },
-        {
-            $set: {
-                status: 'settlement',
-                updatedAt: new Date()
-            }
-        },
-        { returnDocument: 'after' }
-    );
-
-    // Jika null, berarti transaksi sudah pernah di-settle (cegah saldo masuk 2x) atau tidak ada
-    if (!claimedTrx) {
-        return await TransactionV2.findOne({ orderId }).lean();
-    }
-
-    await deleteCache(`trx_${orderId}`);
-
-    // 3. JIKA TRANSAKSI DEPOSIT -> TAMBAHKAN SALDO USER OTOMATIS
-    if (String(claimedTrx.type || '').toUpperCase() === 'DEPOSIT') {
-        const depositAmount = Number(claimedTrx.itemDetails?.harga || claimedTrx.amount || 0);
-        const cleanEmail = String(claimedTrx.userEmail || claimedTrx.itemDetails?.buyer || '')
-            .toLowerCase()
-            .trim();
-
-        if (cleanEmail && depositAmount > 0) {
-            const updatedUser = await UserV2.findOneAndUpdate(
-                { email: cleanEmail },
-                { $inc: { saldo: depositAmount } },
+                { $set: { status: normalizedStatus, updatedAt: new Date() } },
                 { returnDocument: 'after' }
             );
-
-            console.log(`✅ [QRIS V1 SETTLEMENT] Deposit ${orderId} -> +Rp ${depositAmount.toLocaleString('id-ID')} untuk ${cleanEmail} (Saldo baru: Rp ${(updatedUser?.saldo || 0).toLocaleString('id-ID')})`);
-
-            // Simpan riwayat notifikasi transaksi user & kirim notif Telegram/Email jika aktif
-            try {
-                const notifDoc = await NotifikasiV2.create({
-                    title: 'Deposit QRIS V1 Berhasil!',
-                    message: `Deposit sebesar Rp ${depositAmount.toLocaleString('id-ID')} (${orderId}) telah berstatus SETTLEMENT dan otomatis ditambahkan ke saldo akun Anda.`,
-                    type: 'transaksi',
-                    link: '/deposit',
-                    targetEmail: cleanEmail,
-                    createdBy: 'Sistem'
-                });
-                dispatchNotificationToUsers(notifDoc).catch(() => {});
-            } catch (notifErr) {
-                console.error('⚠️ Gagal membuat notifikasi deposit:', notifErr.message);
-            }
-        }
-    }
-    // 4. JIKA TRANSAKSI PEMBELIAN PRODUK LANGSUNG VIA QRIS V1
-    else if (String(claimedTrx.type || '').toUpperCase() === 'PURCHASE') {
-        const prodName = claimedTrx.itemDetails?.nama;
-        const buyQty = Math.max(1, Number(claimedTrx.itemDetails?.qty) || 1);
-        const buyerEmail = String(claimedTrx.userEmail || claimedTrx.itemDetails?.buyer || '').toLowerCase().trim();
-
-        if (prodName) {
-            const updatedProd = await updateProductStockAndSold(prodName, buyQty, false);
-            if (buyerEmail) {
-                await recordProductBuyer(prodName, buyerEmail);
-            }
-            if (updatedProd?.link && !claimedTrx.productLink) {
-                await TransactionV2.updateOne(
-                    { orderId },
-                    { $set: { productLink: updatedProd.link, 'itemDetails.link': updatedProd.link } }
-                );
-            }
-        }
-    }
-
-    return await TransactionV2.findOne({ orderId }).lean();
-}
-
-// Helper Settlement QRIS V3 (Idempoten / Anti Double Saldo)
-async function processQrisV3Settlement(orderId, rawGatewayStatus) {
-    const normalizedStatus = normalizeGatewayStatus(rawGatewayStatus);
-
-    if (normalizedStatus !== 'settlement') {
-        if (normalizedStatus === 'expired' || normalizedStatus === 'cancelled') {
-            await TransactionV2.findOneAndUpdate(
-                { orderId, status: { $nin: [...SETTLED_STATUSES, 'expired', 'cancelled'] } },
-                { $set: { status: normalizedStatus, updatedAt: new Date() } }
-            );
             await deleteCache(`trx_${orderId}`);
+            if (changedTrx) await notifyTransactionResult(changedTrx, normalizedStatus);
         }
         return await TransactionV2.findOne({ orderId }).lean();
     }
@@ -1419,11 +1199,11 @@ async function processQrisV3Settlement(orderId, rawGatewayStatus) {
             { returnDocument: 'after' }
         );
 
-        console.log(`✅ [QRIS V3 SETTLEMENT] Deposit ${orderId} -> +Rp ${depositAmount.toLocaleString('id-ID')} untuk ${cleanEmail} (Saldo baru: Rp ${(updatedUser?.saldo || 0).toLocaleString('id-ID')})`);
+        console.log(`✅ [QRIS SETTLEMENT] Deposit ${orderId} -> +Rp ${depositAmount.toLocaleString('id-ID')} untuk ${cleanEmail} (Saldo baru: Rp ${(updatedUser?.saldo || 0).toLocaleString('id-ID')})`);
 
         try {
             const notifDoc = await NotifikasiV2.create({
-                title: 'Deposit QRIS V3 Berhasil!',
+                title: 'Deposit QRIS Berhasil!',
                 message: `Deposit sebesar Rp ${depositAmount.toLocaleString('id-ID')} (${orderId}) telah berstatus LUNAS dan otomatis ditambahkan ke saldo akun Anda.`,
                 type: 'transaksi',
                 link: '/deposit',
@@ -1432,7 +1212,7 @@ async function processQrisV3Settlement(orderId, rawGatewayStatus) {
             });
             dispatchNotificationToUsers(notifDoc).catch(() => {});
         } catch (notifErr) {
-            console.error('⚠️ Gagal membuat notifikasi deposit QRIS V3:', notifErr.message);
+            console.error('⚠️ Gagal membuat notifikasi deposit QRIS:', notifErr.message);
         }
     }
 
@@ -1557,49 +1337,10 @@ async function updateProductStockAndSold(productName, qtyChange = 1, isRollback 
     return null;
 }
 
-async function setCache(key, data) {
-    try {
-        await CacheV2.findOneAndUpdate(
-            { key },
-            { data, createdAt: new Date() },
-            { upsert: true, returnDocument: 'after' }
-        );
-    } catch (e) {
-        console.error("Gagal simpan cache Database:", e.message);
-    }
-}
-
-async function getCache(key) {
-    try {
-        const cached = await CacheV2.findOne({ key });
-        return cached ? cached.data : null;
-    } catch (e) {
-        return null;
-    }
-}
-
 async function deleteCache(key) {
     try {
         await CacheV2.deleteOne({ key });
     } catch (e) {}
-}
-
-function verifyPaywuzSignature(rawBody, receivedSignature, apikey) {
-    if (!receivedSignature || !rawBody) return false;
-
-    const computedSignature = "sha256=" + crypto
-        .createHmac("sha256", apikey)
-        .update(typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody))
-        .digest("hex");
-
-    try {
-        return crypto.timingSafeEqual(
-            Buffer.from(receivedSignature),
-            Buffer.from(computedSignature)
-        );
-    } catch (err) {
-        return false;
-    }
 }
 
 function classifyProductLink(rawLink) {
@@ -2110,16 +1851,6 @@ const uploadReviewMedia = multer({
     }
 });
 
-const uploadPaymentProofMulter = multer({
-    limits: { fileSize: 5 * 1024 * 1024 }, // Maks 5MB
-    fileFilter: (req, file, cb) => {
-        if (file.mimetype.startsWith('image/')) {
-            cb(null, true);
-        } else {
-            cb(new Error('Bukti pembayaran harus berupa file gambar (JPG/PNG/WEBP)!'));
-        }
-    }
-});
 
 // ============================================================
 // 7. MIDDLEWARES
@@ -2911,131 +2642,7 @@ app.get('/api/vouchers/:code', async (req, res) => {
     }
 });
 
-function calculateDepositFee(amount, version = 'v1') {
-    const nominal = Number(amount) || 0;
-    if (nominal >= 150000) {
-        // >= Rp 150.000: flat 0,95% tanpa biaya tetap tambahan
-        return Math.ceil((nominal * 95) / 10000);
-    }
-    // < Rp 150.000: 0,7% + Rp 290 (v1) atau 0,7% + Rp 250 (v2 & v3)
-    const flatFee = (version === 'v2' || version === 'v3') ? 250 : 290;
-    return Math.ceil((nominal * 70) / 10000) + flatFee;
-}
-
 // DEPOSIT & SALDO
-app.post('/api/deposit', checkAuthSession, async (req, res) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({ status: false, message: 'Silakan login terlebih dahulu untuk deposit.' });
-        }
-
-        const amount = Number(req.body.amount);
-        const customerPhone = (req.body.customerPhone || '').toString().replace(/[\s\-()]/g, '').trim();
-
-        if (isNaN(amount) || amount < 1000) {
-            return res.status(400).json({ status: false, message: 'Deposit minimal adalah Rp 1.000!' });
-        }
-
-        if (!isValidIndonesianPhone(customerPhone)) {
-            return res.status(400).json({ 
-                status: false, 
-                message: 'Nomor HP Indonesia aktif wajib diisi dengan format 08xx, 62xx, atau +62!' 
-            });
-        }
-
-        const activeUser = await UserV2.findById(req.user.id || req.user._id).lean();
-        const customerName = (activeUser?.username || req.user.name || req.user.username || 'Pelanggan').trim();
-        const customerEmail = (activeUser?.email || req.user.email).toLowerCase().trim();
-
-        const orderId = `TRX-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-        // Request ke Endpoint Paywuz v2 /transactions/qris
-        const paywuzRes = await axiosPaywuzWithRetry({
-            method: 'post',
-            url: `${PAYWUZ_BASE_URL}/transactions/qris`,
-            data: {
-                orderId,
-                amount: amount,
-                feeByMerchant: false,
-                customer: {
-                    name: customerName,
-                    phone: customerPhone,
-                    email: customerEmail
-                }
-            },
-            headers: PAYWUZ_HEADERS
-        });
-
-        const transactionData = paywuzRes.data?.data || paywuzRes.data;
-        const qrisString = transactionData?.payment?.qrString || 
-                           transactionData?.qrString || 
-                           transactionData?.payment?.qrUrl ||
-                           transactionData?.paymentNumber;
-
-        if (!qrisString) {
-            throw new Error("Gateway tidak mengembalikan payment.qrString yang valid.");
-        }
-
-        const safeNum = (val) => {
-            const num = Number(val);
-            return (!isNaN(num) && num > 0) ? num : null;
-        };
-
-        // Aturan Fee QRIS V1: >= 150.000 -> 0.95% flat | < 150.000 -> 0.7% + Rp 290
-        const calculatedFee = calculateDepositFee(amount, 'v1');
-        const gatewayTotal = safeNum(transactionData.grossAmount) || 
-                             safeNum(transactionData.totalAmount) || 
-                             safeNum(transactionData.total);
-
-        const finalAmount = gatewayTotal || (amount + calculatedFee);
-        const appliedFee = Math.max(0, finalAmount - amount);
-
-        const expiredAt = transactionData.expiredAt 
-            ? new Date(transactionData.expiredAt) 
-            : new Date(Date.now() + 15 * 60 * 1000);
-
-        const newTrx = new TransactionV2({
-            orderId,
-            amount: finalAmount,
-            paymentNumber: qrisString,
-            paymentMethod: "QRIS",
-            qrisVersion: "v1",
-            type: "DEPOSIT",
-            userEmail: customerEmail,
-            status: (transactionData.status || "pending").toLowerCase(),
-            itemDetails: {
-                nama: `Deposit Saldo Rp ${amount.toLocaleString('id-ID')}`,
-                harga: amount,
-                fee: appliedFee,
-                buyer: customerEmail,
-                phone: customerPhone
-            },
-            expiredAt: expiredAt
-        });
-
-        await newTrx.save();
-
-        return res.json({
-            status: true,
-            data: {
-                ...newTrx.toObject(),
-                depositAmount: amount,
-                feeAmount: appliedFee,
-                payment: {
-                    qrString: qrisString
-                }
-            }
-        });
-
-    } catch (error) {
-        console.error("Error Create Deposit TRX v1:", error.response?.data || error.message);
-        return res.status(500).json({
-            status: false,
-            message: error.response?.data?.message || error.message || "Gagal membuat invoice deposit QRIS v1"
-        });
-    }
-});
-
 app.post('/api/store/pay-with-balance', checkAuthSession, async (req, res) => {
     try {
         if (!req.user) {
@@ -3095,7 +2702,7 @@ app.post('/api/store/pay-with-balance', checkAuthSession, async (req, res) => {
             : (Array.isArray(dbProduct.gambar) ? dbProduct.gambar[0] : dbProduct.gambar);
 
         const saveCancelledBalanceTrx = async () => {
-            await TransactionV2.findOneAndUpdate(
+            const cancelRes = await TransactionV2.findOneAndUpdate(
                 { orderId },
                 {
                     $setOnInsert: {
@@ -3121,8 +2728,11 @@ app.post('/api/store/pay-with-balance', checkAuthSession, async (req, res) => {
                         updatedAt: new Date()
                     }
                 },
-                { upsert: true, returnDocument: 'after' }
+                { upsert: true, returnDocument: 'after', includeResultMetadata: true }
             );
+            if (cancelRes?.lastErrorObject?.updatedExisting === false) {
+                await notifyTransactionResult(cancelRes.value, 'cancelled');
+            }
         };
 
         if (variantResolved.availableStock < buyQty) {
@@ -3160,7 +2770,7 @@ app.post('/api/store/pay-with-balance', checkAuthSession, async (req, res) => {
         await updateProductStockAndSold(dbProduct.nama, buyQty, false, variantResolved.variantOption);
         await recordProductBuyer(dbProduct.nama, user.email);
 
-        await TransactionV2.findOneAndUpdate(
+        const successTrx = await TransactionV2.findOneAndUpdate(
             { orderId },
             {
                 $set: {
@@ -3191,6 +2801,8 @@ app.post('/api/store/pay-with-balance', checkAuthSession, async (req, res) => {
             },
             { upsert: true, returnDocument: 'after' }
         );
+
+        await notifyTransactionResult(successTrx, 'success');
 
         const linkInfo = classifyProductLink(dbProduct.link);
 
@@ -3330,6 +2942,7 @@ app.post(['/api/store/cancel-balance-order', '/api/store/cancel-order'], checkAu
                     { $set: { status: 'cancelled', paymentMethod: resolvedMethod, updatedAt: new Date() } },
                     { returnDocument: 'after' }
                 ).lean();
+                await notifyTransactionResult(updated, 'cancelled');
                 return res.json({ status: true, message: "Status transaksi diperbarui menjadi dibatalkan.", data: updated });
             }
             return res.json({ status: true, message: "Status transaksi sudah tercatat.", data: existingTrx });
@@ -3356,6 +2969,7 @@ app.post(['/api/store/cancel-balance-order', '/api/store/cancel-order'], checkAu
             expiredAt: new Date()
         });
 
+        await notifyTransactionResult(cancelledTrx, 'cancelled');
         return res.json({ status: true, message: "Transaksi dicatat sebagai dibatalkan.", data: cancelledTrx });
     } catch (err) {
         console.error("Error cancel order:", err);
@@ -3642,46 +3256,30 @@ app.get('/transactions/:orderId', async (req, res) => {
         }
 
         const currentStatus = String(trx.status || 'pending').toLowerCase();
-        const isQrisV3 = (trx.qrisVersion === 'v3' || trx.paymentMethod === 'QRIS V3' || orderId.startsWith('QRV3-'));
-        const isQrisV1 = !isQrisV3 && (trx.qrisVersion === 'v1' || (!trx.qrisVersion && !orderId.startsWith('QRV2-') && trx.paymentMethod === 'QRIS'));
+        const isAxpQrisDeposit = String(trx.type || '').toUpperCase() === 'DEPOSIT'
+            && trx.paymentMethod === 'QRIS'
+            && Boolean(trx.gatewayInvoiceId);
 
-        // Cek status QRIS V3 ke endpoint /qris/status/:invoiceId (throttled, aman dari 429)
-        if (forceRefresh && isQrisV3 && currentStatus === 'pending' && trx.gatewayInvoiceId && ARULZXD_PAY_API_KEY) {
+        // Semua deposit QRIS memeriksa invoice melalui endpoint resmi AXP.
+        if (forceRefresh && isAxpQrisDeposit && currentStatus === 'pending' && AXP_API_KEY) {
             const gatewayStatus = await checkArulzPayInvoiceStatus(orderId, trx.gatewayInvoiceId);
             if (gatewayStatus) {
-                const updatedTrx = await processQrisV3Settlement(orderId, gatewayStatus);
+                const updatedTrx = await processAxpQrisSettlement(orderId, gatewayStatus);
                 if (updatedTrx) trx = updatedTrx;
-            }
-        }
-
-        // Cek langsung ke API Paywuz v2 jika QRIS V1
-        if (forceRefresh && isQrisV1 && currentStatus === 'pending') {
-            try {
-                const pwRes = await axiosPaywuzWithRetry({
-                    method: 'get',
-                    url: `${PAYWUZ_BASE_URL}/transactions/${encodeURIComponent(orderId)}`,
-                    headers: PAYWUZ_HEADERS
-                }, 2, 1000);
-
-                const pwData = pwRes.data?.data || pwRes.data || {};
-                const gatewayStatus = pwData.status || pwData.transaction_status || pwRes.data?.status;
-
-                if (gatewayStatus) {
-                    const updatedTrx = await processQrisV1Settlement(orderId, gatewayStatus);
-                    if (updatedTrx) trx = updatedTrx;
-                }
-            } catch (pwErr) {
-                console.warn(`⚠️ Gagal cek status Paywuz untuk ${orderId}:`, pwErr.response?.data?.message || pwErr.message);
             }
         }
 
         // Cek kedaluwarsa lokal jika masih pending melewati expiredAt
         if (String(trx.status || '').toLowerCase() === 'pending' && trx.expiredAt && new Date() > new Date(trx.expiredAt)) {
-            trx = await TransactionV2.findOneAndUpdate(
+            const expiredTrx = await TransactionV2.findOneAndUpdate(
                 { orderId, status: 'pending' },
                 { $set: { status: 'expired', updatedAt: new Date() } },
                 { returnDocument: 'after' }
-            ).lean() || trx;
+            ).lean();
+            if (expiredTrx) {
+                trx = expiredTrx;
+                await notifyTransactionResult(expiredTrx, 'expired');
+            }
         }
 
         return res.json({
@@ -3707,19 +3305,76 @@ app.post('/transactions/:orderId/cancel', async (req, res) => {
         const localTrx = await TransactionV2.findOne({ orderId });
 
         if (!localTrx) {
-            return res.status(404).json({ status: false, message: "Transaksi tidak ditemukan" });
+            return res.status(404).json({ status: false, message: 'Transaksi tidak ditemukan.' });
         }
 
-        const prevStatus = localTrx.status.toLowerCase();
+        const prevStatus = String(localTrx.status || 'pending').toLowerCase();
+        const isAxpQrisDeposit = String(localTrx.type || '').toUpperCase() === 'DEPOSIT'
+            && String(localTrx.paymentMethod || '').toUpperCase() === 'QRIS'
+            && Boolean(localTrx.gatewayInvoiceId);
 
-        try {
-            await axiosPaywuzWithRetry({
-                method: 'post',
-                url: `${PAYWUZ_BASE_URL}/transactions/${orderId}/cancel`,
-                headers: PAYWUZ_HEADERS
-            });
-        } catch (err) {
-            console.warn(`Gateway v2 cancel notice for ${orderId}:`, err.response?.data || err.message);
+        if (isAxpQrisDeposit) {
+            if (!AXP_API_KEY) {
+                return res.status(503).json({ status: false, error_code: 'GATEWAY_NOT_CONFIGURED', message: 'Layanan QRIS belum dikonfigurasi.' });
+            }
+            if (SETTLED_STATUSES.includes(prevStatus)) {
+                return res.status(409).json({ status: false, message: 'Invoice sudah dibayar dan tidak dapat dibatalkan.' });
+            }
+            if (['cancelled', 'expired'].includes(prevStatus)) {
+                return res.json({ status: true, data: { orderId, status: prevStatus } });
+            }
+
+            try {
+                const cancelResponse = await requestAxpApi({
+                    method: 'post',
+                    url: `${AXP_API_BASE_URL}/qris/invoice/${encodeURIComponent(localTrx.gatewayInvoiceId)}/cancel`,
+                    headers: arulzPayHeaders(),
+                    timeout: 12000
+                });
+                const providerData = cancelResponse.data || {};
+                const providerStatus = String(providerData.invoice_status || providerData.status || '').toLowerCase();
+                if (providerData.success === false || providerData.status === false || (providerStatus && providerStatus !== 'cancelled')) {
+                    const isRateLimited = providerData.error_code === 'RATE_LIMIT_EXCEEDED';
+                    return res.status(isRateLimited ? 429 : 409).json({
+                        status: false,
+                        error_code: providerData.error_code,
+                        message: providerData.message || 'Gateway belum mengonfirmasi pembatalan invoice.',
+                        ...(providerData.rate_limit ? { rate_limit: providerData.rate_limit } : {})
+                    });
+                }
+            } catch (error) {
+                const providerData = error.response?.data || {};
+                if (providerData.error_code === 'INVOICE_NOT_FOUND') {
+                    return res.status(409).json({
+                        status: false,
+                        error_code: 'INVOICE_NOT_FOUND',
+                        message: 'Invoice tidak ditemukan atau sudah diproses. Periksa status pembayaran sebelum mencoba kembali.'
+                    });
+                }
+                return res.status(error.response?.status || 502).json({
+                    status: false,
+                    error_code: providerData.error_code,
+                    message: providerData.message || error.message || 'Invoice belum dapat dibatalkan.' ,
+                    ...(providerData.rate_limit ? { rate_limit: providerData.rate_limit } : {})
+                });
+            }
+
+            // Jangan menimpa status lunas jika webhook menyelesaikan transaksi
+            // tepat saat proses pembatalan sedang berlangsung.
+            const cancelledDeposit = await TransactionV2.findOneAndUpdate(
+                { orderId, status: 'pending' },
+                { $set: { status: 'cancelled', updatedAt: new Date() } },
+                { returnDocument: 'after' }
+            ).lean();
+            if (!cancelledDeposit) {
+                return res.status(409).json({
+                    status: false,
+                    message: 'Status invoice telah berubah. Muat ulang riwayat transaksi untuk melihat status terbaru.'
+                });
+            }
+            await deleteCache(`trx_${orderId}`);
+            await notifyTransactionResult(cancelledDeposit, 'cancelled');
+            return res.json({ status: true, data: { orderId, status: 'cancelled' } });
         }
 
         if (["paid", "settlement", "success"].includes(prevStatus)) {
@@ -3729,61 +3384,21 @@ app.post('/transactions/:orderId/cancel', async (req, res) => {
             }
         }
 
-        localTrx.status = "cancelled";
+        localTrx.status = 'cancelled';
         localTrx.updatedAt = new Date();
         await localTrx.save();
-
         await deleteCache(`trx_${orderId}`);
+        if (!['cancelled', 'expired'].includes(prevStatus)) {
+            await notifyTransactionResult(localTrx, 'cancelled');
+        }
 
-        return res.json({
-            status: true,
-            data: { orderId, status: "cancelled" }
-        });
-
+        return res.json({ status: true, data: { orderId, status: 'cancelled' } });
     } catch (error) {
-        console.error("Error Cancel TRX v2:", error.message);
-        res.status(500).json({
-            error: "CANCEL_TRANSACTION_FAILED",
-            message: error.message || "Gagal membatalkan transaksi"
+        console.error('Error membatalkan transaksi:', error.message);
+        return res.status(500).json({
+            error: 'CANCEL_TRANSACTION_FAILED',
+            message: error.message || 'Gagal membatalkan transaksi.'
         });
-    }
-});
-
-app.post(['/webhook', '/api/webhook/paywuz'], async (req, res) => {
-    try {
-        const signature = req.headers['x-paywuz-signature'] || req.headers['x-signature'];
-        if (signature && PAYWUZ_API_KEY) {
-            const isValid = verifyPaywuzSignature(req.rawBody, signature, PAYWUZ_API_KEY);
-            if (!isValid) {
-                console.warn('⚠️ Signature Webhook Paywuz tidak valid!');
-                return res.status(401).json({ status: false, message: 'Invalid webhook signature' });
-            }
-        }
-
-        const payload = req.body?.data || req.body || {};
-        const orderId = String(payload.orderId || payload.order_id || payload.referenceId || '').trim();
-        const rawStatus = payload.status || payload.transaction_status || req.body?.status || req.body?.event;
-
-        if (!orderId) {
-            return res.status(400).json({ status: false, message: 'orderId tidak ditemukan pada payload webhook.' });
-        }
-
-        console.log(`📩 [WEBHOOK PAYWUZ] Order: ${orderId} | Status: ${rawStatus}`);
-
-        const resultTrx = await processQrisV1Settlement(orderId, rawStatus);
-        if (!resultTrx) {
-            return res.status(404).json({ status: false, message: 'Transaksi tidak ditemukan di database.' });
-        }
-
-        return res.json({
-            status: true,
-            message: 'Webhook berhasil diproses',
-            orderId: resultTrx.orderId,
-            transactionStatus: resultTrx.status
-        });
-    } catch (error) {
-        console.error('❌ Error Webhook Paywuz:', error.message);
-        return res.status(500).json({ status: false, message: 'Internal server error saat memproses webhook.' });
     }
 });
 
@@ -3890,600 +3505,271 @@ app.get(['/api/user/transactions', '/api/my-transactions'], checkAuthSession, as
     }
 });
 
-app.post('/api/deposit-qrisv2', checkAuthSession, async (req, res) => {
+// ============================================================
+// DEPOSIT QRIS OTOMATIS — GATEWAY TUNGGAL ARULZXD PAY
+// Endpoint provider: https://www.haqqiofficial.web.id/api/v1
+// ============================================================
+app.post('/api/deposit/qris', checkAuthSession, async (req, res) => {
     try {
         if (!req.user) {
-            return res.status(401).json({ status: false, message: 'Silakan login terlebih dahulu untuk deposit.' });
+            return res.status(401).json({ status: false, message: 'Silakan masuk ke akun Anda sebelum membuat deposit.' });
+        }
+        if (!AXP_API_KEY) {
+            return res.status(503).json({ status: false, error_code: 'GATEWAY_NOT_CONFIGURED', message: 'Layanan pembayaran QRIS belum dikonfigurasi. Silakan hubungi administrator.' });
         }
 
         const amount = Number(req.body.amount);
-        const customerPhone = (req.body.customerPhone || '').toString().replace(/[\s\-()]/g, '').trim();
-
-        if (isNaN(amount) || amount < 1000) {
-            return res.status(400).json({ status: false, message: 'Deposit minimal adalah Rp 1.000!' });
+        const customerPhone = String(req.body.customerPhone || '').replace(/[\s\-()]/g, '').trim();
+        if (!Number.isSafeInteger(amount) || amount < 1000 || amount > 10000000) {
+            return res.status(400).json({
+                status: false,
+                error_code: 'INVALID_AMOUNT',
+                message: 'Nominal deposit harus berupa bilangan bulat antara Rp1.000 dan Rp10.000.000.'
+            });
         }
-
         if (!isValidIndonesianPhone(customerPhone)) {
             return res.status(400).json({
                 status: false,
-                message: 'Nomor HP Indonesia aktif wajib diisi dengan format 08xx, 62xx, atau +62!'
+                error_code: 'INVALID_PHONE',
+                message: 'Masukkan nomor WhatsApp aktif dengan format 08xx, 62xx, atau +62.'
             });
         }
 
         const activeUser = await UserV2.findById(req.user.id || req.user._id).lean();
-        const customerEmail = (activeUser?.email || req.user.email).toLowerCase().trim();
+        const customerEmail = String(activeUser?.email || req.user.email || '').toLowerCase().trim();
+        if (!customerEmail) {
+            return res.status(400).json({ status: false, message: 'Data akun tidak valid. Silakan masuk ulang.' });
+        }
 
-        // Aturan Fee QRIS V2: >= 150.000 -> 0.95% flat | < 150.000 -> 0.7% + Rp 250
-        const feeAmount = calculateDepositFee(amount, 'v2');
-        const totalPayAmount = amount + feeAmount;
+        const orderId = `DEP-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        const gatewayResponse = await requestAxpApi({
+            method: 'post',
+            url: `${AXP_API_BASE_URL}/qris/create`,
+            headers: arulzPayHeaders(true),
+            data: {
+                amount,
+                reference_id: orderId,
+                unique_code: false,
+                expiry_minutes: 15
+            },
+            timeout: 15000
+        });
 
-        const orderId = `QRV2-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
-        const dynamicQrisString = generateDynamicQris(STATIC_QRIS_V2_BASE, totalPayAmount);
-        const expiredAt = new Date(Date.now() + 30 * 60 * 1000); // Berlaku 30 menit
+        const responseBody = gatewayResponse.data || {};
+        if (responseBody.success === false || responseBody.status === false) {
+            const providerError = new Error(responseBody.message || 'Gateway menolak pembuatan invoice QRIS.');
+            providerError.response = { status: gatewayResponse.status || 400, data: responseBody };
+            throw providerError;
+        }
 
-        const newTrx = new TransactionV2({
+        const invoice = parseArulzPayCreate(responseBody);
+        if (!invoice.invoiceId) {
+            throw new Error('Gateway QRIS tidak mengembalikan invoice_id. Silakan coba kembali.');
+        }
+        if (!invoice.qrString && !invoice.paymentUrl) {
+            throw new Error('Gateway QRIS tidak mengembalikan kode QR atau halaman pembayaran.');
+        }
+
+        const paidAmount = Number(invoice.totalAmount || invoice.amount || amount);
+        if (!Number.isSafeInteger(paidAmount) || paidAmount < 1000 || paidAmount > 10000000) {
+            throw new Error('Gateway mengembalikan nominal invoice yang tidak valid.');
+        }
+        const expiresAt = invoice.expiresAt && !Number.isNaN(new Date(invoice.expiresAt).getTime())
+            ? new Date(invoice.expiresAt)
+            : new Date(Date.now() + 15 * 60 * 1000);
+
+        const newTransaction = new TransactionV2({
             orderId,
-            amount: totalPayAmount,
-            paymentNumber: dynamicQrisString,
-            paymentMethod: "QRIS V2",
-            qrisVersion: "v2",
-            type: "DEPOSIT",
+            gatewayInvoiceId: invoice.invoiceId,
+            gatewayReferenceId: invoice.referenceId || orderId,
+            paymentUrl: invoice.paymentUrl,
+            gatewayFeeAmount: invoice.feeAmount,
+            gatewayFeePayer: invoice.feePayer || 'merchant',
+            gatewayWalletCredit: invoice.walletCredit,
+            amount: paidAmount,
+            paymentNumber: invoice.qrString,
+            paymentMethod: 'QRIS',
+            type: 'DEPOSIT',
             userEmail: customerEmail,
-            status: "pending",
+            status: normalizeGatewayStatus(invoice.status),
             itemDetails: {
-                nama: `Deposit QRISv2 Rp ${amount.toLocaleString('id-ID')}`,
+                nama: `Deposit Saldo QRIS Rp ${amount.toLocaleString('id-ID')}`,
                 harga: amount,
-                fee: feeAmount,
+                fee: invoice.feeAmount,
+                feePayer: invoice.feePayer || 'merchant',
                 buyer: customerEmail,
                 phone: customerPhone
             },
             expiredAt
         });
-
-        await newTrx.save();
+        await newTransaction.save();
 
         return res.json({
             status: true,
             data: {
-                ...newTrx.toObject(),
+                ...newTransaction.toObject(),
                 depositAmount: amount,
-                feeAmount: feeAmount,
+                feeAmount: invoice.feeAmount,
+                feePayer: invoice.feePayer || 'merchant',
+                totalPayAmount: paidAmount,
                 payment: {
-                    qrString: dynamicQrisString
+                    qrString: invoice.qrString || '',
+                    paymentUrl: invoice.paymentUrl || ''
                 }
             }
         });
     } catch (error) {
-        console.error("Error Create Deposit QRISv2:", error);
-        return res.status(500).json({
+        const providerData = error.response?.data || {};
+        const statusCode = error.response?.status || (providerData.error_code === 'RATE_LIMIT_EXCEEDED' ? 429 : 500);
+        console.error('Gagal membuat invoice QRIS:', providerData.message || error.message);
+        return res.status(statusCode).json({
             status: false,
-            message: error.message || "Gagal membuat pembayaran QRISv2."
+            success: false,
+            error_code: providerData.error_code || undefined,
+            message: providerData.message || error.message || 'Tidak dapat membuat invoice QRIS. Silakan coba kembali.',
+            ...(providerData.rate_limit ? { rate_limit: providerData.rate_limit } : {})
         });
     }
 });
 
-app.post('/api/deposit-qrisv2/:orderId/upload-proof', checkAuthSession, (req, res) => {
-    uploadPaymentProofMulter.single('proofImage')(req, res, async (err) => {
-        if (err) {
-            if (err.code === 'LIMIT_FILE_SIZE') {
-                return res.status(400).json({ status: false, message: 'Ukuran foto bukti maksimal 5MB!' });
-            }
-            return res.status(400).json({ status: false, message: err.message || 'Gagal mengunggah bukti pembayaran.' });
-        }
-
-        try {
-            if (!req.user) {
-                return res.status(401).json({ status: false, message: 'Silakan login terlebih dahulu!' });
-            }
-
-            const { orderId } = req.params;
-            if (!req.file) {
-                return res.status(400).json({ status: false, message: 'Silakan pilih foto bukti pembayaran terlebih dahulu!' });
-            }
-
-            const trx = await TransactionV2.findOne({ orderId });
-            if (!trx) {
-                return res.status(404).json({ status: false, message: 'Transaksi deposit tidak ditemukan!' });
-            }
-
-            const userEmail = (req.user.email || '').toLowerCase().trim();
-            if (trx.userEmail && trx.userEmail.toLowerCase().trim() !== userEmail) {
-                return res.status(403).json({ status: false, message: 'Akses ditolak untuk transaksi ini.' });
-            }
-
-            if (['success', 'settlement', 'paid', 'settled'].includes(trx.status.toLowerCase())) {
-                return res.status(400).json({ status: false, message: 'Deposit ini sudah dikonfirmasi!' });
-            }
-
-            if (trx.status.toLowerCase() === 'cancelled') {
-                return res.status(400).json({ status: false, message: 'Transaksi ini sudah dibatalkan.' });
-            }
-
-            const mimeType = req.file.mimetype || mime.lookup(req.file.originalname) || 'image/jpeg';
-            const base64 = req.file.buffer.toString('base64');
-            const proofDataUrl = `data:${mimeType};base64,${base64}`;
-
-            trx.proofImage = proofDataUrl;
-            trx.proofUploadedAt = new Date();
-            trx.status = 'waiting_verification';
-            trx.updatedAt = new Date();
-            await trx.save();
-            await deleteCache(`trx_${orderId}`);
-
-            const activeUser = await UserV2.findById(req.user.id || req.user._id).lean();
-            const username = activeUser?.username || req.user.username || userEmail.split('@')[0];
-
-            // Kirim notifikasi foto + tombol inline ke Telegram Admin
-            await sendTelegramDepositProof(trx, username, req.file.buffer, mimeType);
-
-            return res.json({
-                status: true,
-                message: 'Bukti pembayaran berhasil dikirim! Admin akan segera memverifikasi.',
-                data: {
-                    orderId: trx.orderId,
-                    status: trx.status
-                }
-            });
-        } catch (error) {
-            console.error("Error upload proof QRISv2:", error);
-            return res.status(500).json({ status: false, message: 'Terjadi kesalahan server saat mengirim bukti pembayaran.' });
-        }
-    });
-});
-
-app.delete('/api/deposit-qrisv2/:orderId/proof', checkAuthSession, async (req, res) => {
+// Validasi payload QRIS melalui endpoint resmi gateway.
+app.post('/api/deposit/qris/decode', checkAuthSession, async (req, res) => {
     try {
-        if (!req.user) {
-            return res.status(401).json({ status: false, message: 'Silakan login terlebih dahulu!' });
+        if (!req.user) return res.status(401).json({ status: false, message: 'Silakan masuk terlebih dahulu.' });
+        if (!AXP_API_KEY) return res.status(503).json({ success: false, status: false, error_code: 'GATEWAY_NOT_CONFIGURED', message: 'Layanan QRIS belum dikonfigurasi.' });
+        const qrisString = String(req.body.qris_string || '').trim();
+        if (!qrisString) {
+            return res.status(400).json({ status: false, error_code: 'INVALID_QRIS_PAYLOAD', message: 'Parameter qris_string wajib diisi.' });
         }
-
-        const { orderId } = req.params;
-        const trx = await TransactionV2.findOne({ orderId });
-        if (!trx) {
-            return res.status(404).json({ status: false, message: 'Transaksi deposit tidak ditemukan!' });
-        }
-
-        const userEmail = (req.user.email || '').toLowerCase().trim();
-        if (trx.userEmail && trx.userEmail.toLowerCase().trim() !== userEmail) {
-            return res.status(403).json({ status: false, message: 'Akses ditolak untuk transaksi ini.' });
-        }
-
-        const currentStatus = (trx.status || '').toLowerCase();
-        if (['success', 'settlement', 'paid', 'settled'].includes(currentStatus)) {
-            return res.status(400).json({ status: false, message: 'Deposit sudah dikonfirmasi, bukti tidak dapat dihapus.' });
-        }
-        if (currentStatus === 'cancelled') {
-            return res.status(400).json({ status: false, message: 'Transaksi sudah dibatalkan.' });
-        }
-
-        trx.proofImage = null;
-        trx.proofUploadedAt = null;
-        trx.status = 'pending';
-        trx.updatedAt = new Date();
-        await trx.save();
-        await deleteCache(`trx_${orderId}`);
-
-        return res.json({
-            status: true,
-            message: 'Bukti pembayaran berhasil dihapus. Silakan unggah ulang bukti yang benar.',
-            data: { orderId: trx.orderId, status: trx.status }
+        const gatewayResponse = await requestAxpApi({
+            method: 'post',
+            url: `${AXP_API_BASE_URL}/qris/decode`,
+            headers: arulzPayHeaders(true),
+            data: { qris_string: qrisString }
         });
+        return res.status(gatewayResponse.status).json(gatewayResponse.data);
     } catch (error) {
-        console.error('Error hapus bukti QRISv2:', error);
-        return res.status(500).json({ status: false, message: 'Gagal menghapus bukti pembayaran.' });
+        const providerData = error.response?.data || {};
+        return res.status(error.response?.status || 500).json({
+            success: false,
+            status: false,
+            error_code: providerData.error_code || undefined,
+            message: providerData.message || error.message || 'Gagal memvalidasi payload QRIS.',
+            ...(providerData.rate_limit ? { rate_limit: providerData.rate_limit } : {})
+        });
     }
 });
 
-app.post('/api/deposit-qrisv2/:orderId/cancel', checkAuthSession, async (req, res) => {
+// Webhook QRIS gateway: daftarkan URL ini pada provider.
+// URL produksi: https://www.shoparulzxd.biz.id/webhooks
+app.post('/webhooks', async (req, res) => {
     try {
-        if (!req.user) {
-            return res.status(401).json({ status: false, message: 'Silakan login terlebih dahulu!' });
+        if (!MERCHANT_WEBHOOK_SECRET) {
+            console.error('MERCHANT_WEBHOOK_SECRET belum dikonfigurasi. Webhook QRIS ditolak.');
+            return res.status(503).json({ success: false, status: false, message: 'Webhook secret belum dikonfigurasi.' });
         }
 
-        const { orderId } = req.params;
-        const trx = await TransactionV2.findOne({ orderId });
-        if (!trx) {
-            return res.status(404).json({ status: false, message: 'Transaksi tidak ditemukan.' });
+        const signature = String(
+            req.get('X-ArulzXD-Signature') || req.get('X-Webhook-Signature') || ''
+        ).trim().replace(/^sha256=/i, '').toLowerCase();
+        const rawPayload = req.rawBody ?? JSON.stringify(req.body || {});
+        const expected = crypto.createHmac('sha256', MERCHANT_WEBHOOK_SECRET).update(rawPayload).digest('hex');
+        const receivedBuffer = Buffer.from(signature, 'utf8');
+        const expectedBuffer = Buffer.from(expected, 'utf8');
+        if (receivedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(receivedBuffer, expectedBuffer)) {
+            return res.status(401).json({ success: false, status: false, message: 'Invalid webhook signature' });
         }
 
-        const userEmail = (req.user.email || '').toLowerCase().trim();
-        if (trx.userEmail && trx.userEmail.toLowerCase().trim() !== userEmail) {
-            return res.status(403).json({ status: false, message: 'Akses ditolak.' });
-        }
+        const event = req.body || {};
+        const payload = event.data && typeof event.data === 'object' ? event.data : event;
+        const referenceId = String(payload.reference_id || event.reference_id || payload.order_id || event.order_id || '').trim();
+        const invoiceId = String(payload.invoice_id || event.invoice_id || payload.invoiceId || event.invoiceId || '').trim();
+        const eventName = String(event.event || payload.event || '').toLowerCase();
+        const eventStatus = String(payload.status || event.status || (
+            eventName === 'payment.paid' ? 'paid' :
+            eventName === 'payment.expired' ? 'expired' :
+            eventName === 'payment.cancelled' ? 'cancelled' : ''
+        )).toLowerCase();
 
-        const result = await cancelDepositQrisV2(orderId, 'User');
-        if (!result.ok) {
-            return res.status(400).json({ status: false, message: result.message });
+        let transaction = null;
+        if (referenceId) {
+            transaction = await TransactionV2.findOne({
+                type: 'DEPOSIT',
+                $or: [{ orderId: referenceId }, { gatewayReferenceId: referenceId }]
+            }).lean();
         }
-
-        // Info pembatalan ke Telegram jika bukti sudah sempat dikirim
-        if (TELEGRAM_BOT_TOKEN && TELEGRAM_ADMIN_CHAT_ID) {
-            axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-                chat_id: TELEGRAM_ADMIN_CHAT_ID,
-                text: `🚫 <b>DEPOSIT DIBATALKAN USER</b>\nOrder ID: <code>${orderId}</code>\nEmail: <code>${userEmail}</code>`,
-                parse_mode: 'HTML'
-            }).catch(() => {});
+        if (!transaction && invoiceId) {
+            transaction = await TransactionV2.findOne({ type: 'DEPOSIT', gatewayInvoiceId: invoiceId }).lean();
         }
-
-        return res.json({ status: true, message: result.message });
+        if (!transaction) {
+            return res.status(404).json({ success: false, status: false, message: 'Invoice QRIS tidak ditemukan.' });
+        }
+        const webhookAmount = Number(payload.amount ?? event.amount);
+        if (Number.isFinite(webhookAmount) && webhookAmount > 0 && webhookAmount !== Number(transaction.amount)) {
+            return res.status(409).json({ success: false, status: false, message: 'Nominal webhook tidak sesuai dengan invoice.' });
+        }
+        if (eventStatus) {
+            await processAxpQrisSettlement(transaction.orderId, eventStatus);
+        }
+        return res.status(200).json({ success: true, status: true, message: 'Webhook berhasil diproses.' });
     } catch (error) {
-        return res.status(500).json({ status: false, message: 'Gagal membatalkan transaksi.' });
+        console.error('Gagal memproses webhook QRIS:', error.message);
+        return res.status(500).json({ success: false, status: false, message: 'Terjadi kesalahan saat memproses webhook.' });
     }
 });
 
-app.get('/api/admin/deposits-qrisv2', checkAuthSession, checkAdminRole, async (req, res) => {
+// Panel admin: daftar dan hapus histori deposit dari gateway QRIS tunggal.
+app.get('/api/admin/deposits-qris', checkAuthSession, checkAdminRole, async (req, res) => {
     try {
         const deposits = await TransactionV2.find({
             type: 'DEPOSIT',
-            $or: [{ qrisVersion: 'v2' }, { paymentMethod: 'QRIS V2' }]
+            paymentMethod: 'QRIS',
+            gatewayInvoiceId: { $ne: null }
         }).sort({ createdAt: -1 }).lean();
-
-        const emails = [...new Set(deposits.map(d => d.userEmail).filter(Boolean))];
+        const emails = [...new Set(deposits.map(item => item.userEmail).filter(Boolean))];
         const users = await UserV2.find({ email: { $in: emails } }).select('email username avatar').lean();
-        const userMap = {};
-        users.forEach(u => {
-            userMap[u.email.toLowerCase().trim()] = u;
-        });
-
-        const enriched = deposits.map(d => {
-            const u = userMap[(d.userEmail || '').toLowerCase().trim()];
+        const userMap = Object.fromEntries(users.map(user => [user.email.toLowerCase().trim(), user]));
+        const enriched = deposits.map(item => {
+            const user = userMap[String(item.userEmail || '').toLowerCase().trim()];
             return {
-                ...d,
-                username: u?.username || (d.userEmail ? d.userEmail.split('@')[0] : 'User'),
-                userAvatar: u?.avatar || null
+                ...item,
+                username: user?.username || (item.userEmail ? item.userEmail.split('@')[0] : 'User'),
+                userAvatar: user?.avatar || null,
+                depositAmount: Number(item.itemDetails?.harga || item.amount || 0)
             };
         });
-
         return res.json({ status: true, deposits: enriched });
     } catch (error) {
-        return res.status(500).json({ status: false, message: 'Gagal memuat daftar deposit QRISv2.' });
+        console.error('Gagal memuat riwayat deposit QRIS:', error.message);
+        return res.status(500).json({ status: false, message: 'Gagal memuat riwayat deposit QRIS.' });
     }
 });
 
-app.post('/api/admin/deposits-qrisv2/:orderId/approve', checkAuthSession, checkAdminRole, async (req, res) => {
+app.delete('/api/admin/deposits-qris/:orderId', checkAuthSession, checkAdminRole, async (req, res) => {
     try {
-        const { orderId } = req.params;
-        const result = await approveDepositQrisV2(orderId, 'Web Admin');
-        if (!result.ok) {
-            return res.status(400).json({ status: false, message: result.message });
-        }
-
-        if (TELEGRAM_BOT_TOKEN && TELEGRAM_ADMIN_CHAT_ID) {
-            axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-                chat_id: TELEGRAM_ADMIN_CHAT_ID,
-                text: `✅ <b>DEPOSIT DIKONFIRMASI VIA WEB ADMIN</b>\nOrder ID: <code>${orderId}</code>\nNominal: <b>Rp ${result.trx.amount.toLocaleString('id-ID')}</b>`,
-                parse_mode: 'HTML'
-            }).catch(() => {});
-        }
-
-        return res.json({ status: true, message: result.message });
-    } catch (error) {
-        return res.status(500).json({ status: false, message: 'Gagal mengonfirmasi deposit.' });
-    }
-});
-
-app.post('/api/admin/deposits-qrisv2/:orderId/cancel', checkAuthSession, checkAdminRole, async (req, res) => {
-    try {
-        const { orderId } = req.params;
-        const result = await cancelDepositQrisV2(orderId, 'Admin Web');
-        if (!result.ok) {
-            return res.status(400).json({ status: false, message: result.message });
-        }
-
-        if (TELEGRAM_BOT_TOKEN && TELEGRAM_ADMIN_CHAT_ID) {
-            axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-                chat_id: TELEGRAM_ADMIN_CHAT_ID,
-                text: `❌ <b>DEPOSIT DIBATALKAN VIA WEB ADMIN</b>\nOrder ID: <code>${orderId}</code>`,
-                parse_mode: 'HTML'
-            }).catch(() => {});
-        }
-
-        return res.json({ status: true, message: result.message });
-    } catch (error) {
-        return res.status(500).json({ status: false, message: 'Gagal membatalkan deposit.' });
-    }
-});
-
-app.delete('/api/admin/deposits-qrisv2/:orderId', checkAuthSession, checkAdminRole, async (req, res) => {
-    try {
-        const { orderId } = req.params;
-        if (!orderId) {
-            return res.status(400).json({ status: false, success: false, message: 'Order ID tidak valid.' });
-        }
-
-        const deleted = await TransactionV2.findOneAndDelete({
-            orderId: orderId,
-            $or: [
-                { type: 'DEPOSIT' },
-                { paymentMethod: { $regex: /qris/i } },
-                { orderId: { $regex: /^(DEP-|QRV2-|TRX-)/i } }
-            ]
-        });
-
-        const finalDeleted = deleted || await TransactionV2.findOneAndDelete({ orderId: orderId });
-
-        if (!finalDeleted) {
-            return res.status(404).json({
-                status: false,
-                success: false,
-                message: `Data deposit dengan Order ID ${orderId} tidak ditemukan.`
-            });
-        }
-
+        const orderId = String(req.params.orderId || '').trim();
+        const removed = await TransactionV2.findOneAndDelete({ orderId, type: 'DEPOSIT', paymentMethod: 'QRIS', gatewayInvoiceId: { $ne: null } });
+        if (!removed) return res.status(404).json({ status: false, message: 'Riwayat deposit tidak ditemukan.' });
         await deleteCache(`trx_${orderId}`);
-
-        return res.json({
-            status: true,
-            success: true,
-            message: `Riwayat deposit ${orderId} berhasil dihapus permanen.`
-        });
+        return res.json({ status: true, message: `Riwayat deposit ${orderId} berhasil dihapus.` });
     } catch (error) {
-        console.error('Error DELETE /api/admin/deposits-qrisv2/:orderId:', error);
-        return res.status(500).json({
-            status: false,
-            success: false,
-            message: 'Terjadi kesalahan server saat menghapus riwayat deposit.'
-        });
+        return res.status(500).json({ status: false, message: 'Gagal menghapus riwayat deposit.' });
     }
 });
 
-app.post('/api/admin/deposits-qrisv2/bulk-delete', checkAuthSession, checkAdminRole, async (req, res) => {
+app.post('/api/admin/deposits-qris/bulk-delete', checkAuthSession, checkAdminRole, async (req, res) => {
     try {
-        const { status } = req.body;
-        const allowedStatuses = ['cancelled', 'pending', 'success', 'all'];
-
-        if (!status || !allowedStatuses.includes(status)) {
-            return res.status(400).json({
-                status: false,
-                success: false,
-                message: 'Kategori status penghapusan tidak valid.'
-            });
+        const status = String(req.body.status || '').toLowerCase();
+        const allowed = ['cancelled', 'expired', 'pending', 'success', 'settlement', 'all'];
+        if (!allowed.includes(status)) return res.status(400).json({ status: false, message: 'Filter status penghapusan tidak valid.' });
+        const filter = { type: 'DEPOSIT', paymentMethod: 'QRIS', gatewayInvoiceId: { $ne: null } };
+        if (status !== 'all') {
+            filter.status = status === 'success' ? { $in: ['success', 'settlement', 'paid', 'settled'] } : status;
         }
-
-        const baseDepositFilter = {
-            type: 'DEPOSIT',
-            $or: [{ qrisVersion: 'v2' }, { paymentMethod: 'QRIS V2' }]
-        };
-
-        const queryFilter = status === 'all'
-            ? baseDepositFilter
-            : { ...baseDepositFilter, status: status };
-
-        const result = await TransactionV2.deleteMany(queryFilter);
-
-        const labelMap = {
-            cancelled: 'Dibatalkan',
-            pending: 'Belum Upload',
-            success: 'Sukses',
-            all: 'Seluruh Riwayat QRIS'
-        };
-
-        return res.json({
-            status: true,
-            success: true,
-            deletedCount: result.deletedCount || 0,
-            message: `Berhasil menghapus ${result.deletedCount || 0} data deposit (${labelMap[status]}).`
-        });
+        const result = await TransactionV2.deleteMany(filter);
+        return res.json({ status: true, deletedCount: result.deletedCount || 0, message: `${result.deletedCount || 0} riwayat deposit QRIS berhasil dihapus.` });
     } catch (error) {
-        console.error('Error POST /api/admin/deposits-qrisv2/bulk-delete:', error);
-        return res.status(500).json({
-            status: false,
-            success: false,
-            message: 'Terjadi kesalahan server saat membersihkan riwayat deposit.'
-        });
-    }
-});
-
-// CREATE DEPOSIT QRIS V3 (ArulzXD Pay - https://haqqiofficial.web.id/api/v1)
-app.post('/api/deposit-qrisv3', checkAuthSession, async (req, res) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({ status: false, message: 'Silakan login terlebih dahulu untuk deposit.' });
-        }
-
-        if (!ARULZXD_PAY_API_KEY) {
-            return res.status(503).json({ status: false, message: 'Gateway QRIS V3 (ArulzXD Pay) belum dikonfigurasi.' });
-        }
-
-        const amount = Number(req.body.amount);
-        const customerPhone = (req.body.customerPhone || '').toString().replace(/[\s\-()]/g, '').trim();
-
-        if (isNaN(amount) || amount < 1000) {
-            return res.status(400).json({ status: false, message: 'Deposit minimal adalah Rp 1.000!' });
-        }
-
-        if (!isValidIndonesianPhone(customerPhone)) {
-            return res.status(400).json({
-                status: false,
-                message: 'Nomor HP Indonesia aktif wajib diisi dengan format 08xx, 62xx, atau +62!'
-            });
-        }
-
-        const activeUser = await UserV2.findById(req.user.id || req.user._id).lean();
-        const customerEmail = (activeUser?.email || req.user.email).toLowerCase().trim();
-
-        // Fee sama persis dengan QRIS V2: 0.7% + Rp 250 (<150rb) atau 0.95% (>=150rb)
-        const feeAmount = calculateDepositFee(amount, 'v3');
-        const totalPayAmount = amount + feeAmount;
-        const orderId = `QRV3-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
-        const expiryMinutes = 15;
-
-        // Sesuai dokumentasi: POST /qris/create + header x-api-key & JSON body
-        const gatewayRes = await axios.post(
-            `${ARULZXD_PAY_BASE_URL}/qris/create`,
-            {
-                amount: totalPayAmount,
-                reference_id: orderId,
-                unique_code: true,
-                expiry_minutes: expiryMinutes
-            },
-            {
-                headers: arulzPayHeaders(true),
-                timeout: 15000
-            }
-        );
-
-        const parsed = parseArulzPayCreate(gatewayRes.data);
-        const invoiceId = parsed.invoiceId;
-        const qrString = parsed.qrString || null;
-        const qrImageUrl = parsed.imageUrl || null;
-
-        if (!invoiceId) {
-            console.error('Response /qris/create tidak mengembalikan invoice_id:', JSON.stringify(gatewayRes.data)?.slice(0, 500));
-            throw new Error(gatewayRes.data?.message || 'Gateway QRIS V3 tidak mengembalikan invoice_id.');
-        }
-
-        if (!qrString && !qrImageUrl) {
-            console.error('Response /qris/create tidak mengembalikan QR string / image:', JSON.stringify(gatewayRes.data)?.slice(0, 500));
-            throw new Error(gatewayRes.data?.message || 'Gateway QRIS V3 tidak mengembalikan kode QRIS.');
-        }
-
-        const finalAmount = Number(parsed.total || totalPayAmount) || totalPayAmount;
-        const appliedFee = Math.max(0, finalAmount - amount);
-        let expiredAt = parsed.expiresAt ? new Date(parsed.expiresAt) : null;
-        if (!expiredAt || isNaN(expiredAt.getTime())) expiredAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
-
-        const newTrx = new TransactionV2({
-            orderId,
-            gatewayInvoiceId: String(invoiceId),
-            amount: finalAmount,
-            paymentNumber: qrString,
-            qrImageUrl: qrImageUrl,
-            paymentMethod: 'QRIS V3',
-            qrisVersion: 'v3',
-            type: 'DEPOSIT',
-            userEmail: customerEmail,
-            status: 'pending',
-            itemDetails: {
-                nama: `Deposit QRISv3 Rp ${amount.toLocaleString('id-ID')}`,
-                harga: amount,
-                fee: appliedFee,
-                buyer: customerEmail,
-                phone: customerPhone
-            },
-            expiredAt
-        });
-
-        await newTrx.save();
-
-        return res.json({
-            status: true,
-            data: {
-                ...newTrx.toObject(),
-                depositAmount: amount,
-                feeAmount: appliedFee,
-                payment: {
-                    qrString: qrString || '',
-                    qrImageUrl: qrImageUrl || ''
-                }
-            }
-        });
-    } catch (error) {
-        const errData = error.response?.data || {};
-        console.error('Error Create Deposit QRISv3:', errData || error.message);
-        const errMessage = errData.message
-            ? (errData.hint ? `${errData.message} (${errData.hint})` : errData.message)
-            : (error.message || 'Gagal membuat invoice deposit QRIS V3.');
-        return res.status(error.response?.status || 500).json({
-            status: false,
-            error_code: errData.error_code || undefined,
-            message: errMessage
-        });
-    }
-});
-
-// PROXY GAMBAR QRIS V3 (same-origin agar canvas tidak tainted & bisa diunduh / di-decode)
-app.get('/api/deposit-qrisv3/:orderId/qr-image', checkAuthSession, async (req, res) => {
-    try {
-        if (!req.user) return res.status(401).json({ status: false, message: 'Silakan login terlebih dahulu!' });
-
-        const trx = await TransactionV2.findOne({ orderId: req.params.orderId }).lean();
-        if (!trx || !trx.qrImageUrl) {
-            return res.status(404).json({ status: false, message: 'Gambar QRIS tidak ditemukan.' });
-        }
-
-        const userEmail = (req.user.email || '').toLowerCase().trim();
-        if (trx.userEmail && trx.userEmail.toLowerCase().trim() !== userEmail) {
-            return res.status(403).json({ status: false, message: 'Akses ditolak.' });
-        }
-
-        res.set('Cache-Control', 'private, max-age=600');
-
-        const dataMatch = /^data:(image\/[a-z+.-]+);base64,(.+)$/i.exec(trx.qrImageUrl);
-        if (dataMatch) {
-            res.set('Content-Type', dataMatch[1]);
-            return res.send(Buffer.from(dataMatch[2], 'base64'));
-        }
-
-        const imgRes = await axios.get(trx.qrImageUrl, {
-            responseType: 'arraybuffer',
-            timeout: 15000,
-            headers: ARULZXD_PAY_API_KEY ? arulzPayHeaders() : {}
-        });
-        res.set('Content-Type', imgRes.headers['content-type'] || 'image/png');
-        return res.send(Buffer.from(imgRes.data));
-    } catch (err) {
-        console.error('Error proxy QR image V3:', err.message);
-        return res.status(502).json({ status: false, message: 'Gagal memuat gambar QRIS.' });
-    }
-});
-
-// WEBHOOK CALLBACK OTOMATIS QRIS V3 (ArulzXD Pay - sesuai docs POST /webhook/arulzxd-pay)
-app.post(['/webhook/arulzxd-pay', '/api/webhook/qrisv3'], async (req, res) => {
-    try {
-        const rawBody = Buffer.isBuffer(req.body)
-            ? req.body
-            : (req.rawBody !== undefined ? req.rawBody : JSON.stringify(req.body || {}));
-
-        if (ARULZXD_PAY_WEBHOOK_SECRET) {
-            const signature = String(req.headers['x-arulzxd-signature'] || '').trim();
-            const expected = crypto
-                .createHmac('sha256', ARULZXD_PAY_WEBHOOK_SECRET)
-                .update(rawBody)
-                .digest('hex');
-
-            if (signature !== expected) {
-                return res.status(401).send('Invalid signature');
-            }
-        }
-
-        const event = Buffer.isBuffer(req.body)
-            ? JSON.parse(req.body.toString('utf8'))
-            : (req.body || {});
-        const payload = event.data && typeof event.data === 'object' ? event.data : event;
-
-        const orderId = String(
-            event.reference_id || payload.reference_id ||
-            event.order_id || payload.order_id ||
-            event.orderId || payload.orderId || ''
-        ).trim();
-        const invoiceId = String(
-            event.invoice_id || payload.invoice_id ||
-            event.invoiceId || payload.invoiceId ||
-            event.id || payload.id || ''
-        ).trim();
-        const eventStatus = event.status || payload.status;
-
-        let trx = null;
-        if (orderId) {
-            trx = await TransactionV2.findOne({ orderId }).lean();
-        }
-        if (!trx && invoiceId) {
-            trx = await TransactionV2.findOne({ gatewayInvoiceId: invoiceId }).lean();
-        }
-
-        if (!trx) {
-            return res.status(404).json({ status: false, message: 'Transaksi QRIS V3 tidak ditemukan.' });
-        }
-
-        if (eventStatus) {
-            await processQrisV3Settlement(trx.orderId, eventStatus);
-        }
-
-        return res.sendStatus(200);
-    } catch (err) {
-        console.error('Error Webhook ArulzXD Pay QRIS V3:', err.message);
-        return res.status(500).json({ status: false, message: 'Gagal memproses callback QRIS V3.' });
+        return res.status(500).json({ status: false, message: 'Gagal membersihkan riwayat deposit QRIS.' });
     }
 });
 
@@ -4705,6 +3991,7 @@ app.get('/api/telegram/setup-webhook', async (req, res) => {
         const webhookUrl = `${BASE_URL}/api/telegram/webhook`;
         const r = await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook`, {
             url: webhookUrl,
+            secret_token: TELEGRAM_WEBHOOK_SECRET,
             allowed_updates: ['message', 'callback_query']
         });
         telegramWebhookRegistered = true;
@@ -4714,129 +4001,264 @@ app.get('/api/telegram/setup-webhook', async (req, res) => {
     }
 });
 
+// ============================================================
+// BOT TELEGRAM NOTIFIKASI
+// /start -> wajib join channel -> menu akun (jika tertaut) / info bot (jika belum)
+// ============================================================
+const tgEsc = (v) => String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+function tgCall(method, payload, timeout = 8000) {
+    return axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${method}`, payload, { timeout });
+}
+
+// Cek apakah user sudah join channel wajib. Jika channel belum dikonfigurasi, gate dilewati.
+async function isChannelMember(userId) {
+    if (!TELEGRAM_CHANNEL_ID) {
+        console.warn('⚠️ TELEGRAM_CHANNEL_ID belum diisi: kewajiban join channel dilewati.');
+        return { ok: true };
+    }
+    try {
+        const r = await tgCall('getChatMember', { chat_id: TELEGRAM_CHANNEL_ID, user_id: userId });
+        const member = r.data?.result || {};
+        const ok = ['creator', 'administrator', 'member'].includes(member.status)
+            || (member.status === 'restricted' && member.is_member === true);
+        return { ok };
+    } catch (err) {
+        console.error('❌ Gagal cek member channel Telegram (pastikan bot admin di channel):', err.response?.data || err.message);
+        return { ok: false, error: true };
+    }
+}
+
+async function tgSendOrEdit(chatId, messageRef, text, keyboard) {
+    const reply_markup = { inline_keyboard: keyboard || [] };
+    if (messageRef) {
+        try {
+            await tgCall('editMessageText', {
+                chat_id: messageRef.chat_id,
+                message_id: messageRef.message_id,
+                text,
+                parse_mode: 'HTML',
+                disable_web_page_preview: true,
+                reply_markup
+            });
+            return;
+        } catch (err) {
+            const desc = String(err.response?.data?.description || '');
+            if (desc.includes('message is not modified')) return;
+        }
+    }
+    await tgCall('sendMessage', {
+        chat_id: chatId,
+        text,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+        ...(keyboard && keyboard.length ? { reply_markup } : {})
+    }).catch((e) => console.error('Gagal kirim pesan bot:', e.response?.data || e.message));
+}
+
+// Layar wajib join channel: tombol Join Channel, lalu di bawahnya tombol "Saya sudah join".
+async function sendJoinGate(chatId, rawToken, messageRef = null) {
+    const keyboard = [];
+    if (TELEGRAM_CHANNEL_URL) {
+        keyboard.push([{ text: '📢 Join Channel ArulzXD', url: TELEGRAM_CHANNEL_URL }]);
+    }
+    keyboard.push([{ text: '✅ Saya sudah join', callback_data: rawToken ? `joined:${rawToken}` : 'joined' }]);
+    const text = [
+        '🔒 <b>Wajib Join Channel</b>',
+        '',
+        'Untuk memakai Bot Notifikasi ArulzXD Store, join channel resmi kami dulu.',
+        'Setelah join, tekan tombol <b>Saya sudah join</b> di bawah.'
+    ].join('\n');
+    await tgSendOrEdit(chatId, messageRef, text, keyboard);
+}
+
+// Proses tiket penautan akun dari link /start link_<token>.
+async function completeLinkTicket(rawToken, chatId, from) {
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const ticket = await TelegramTicket.findOne({ tokenHash, type: 'link', completed: false });
+    if (!ticket) return '⚠️ Tautan kedaluwarsa atau tidak valid. Buat ulang dari halaman profil.';
+    const targetUser = await UserV2.findById(ticket.userId);
+    if (!targetUser) return '⚠️ Akun ArulzXD Store tidak ditemukan.';
+    const conflicting = await UserV2.findOne({ telegramChatId: chatId, _id: { $ne: targetUser._id } });
+    if (conflicting) return '⚠️ Telegram ini sudah tertaut ke akun lain.';
+
+    targetUser.telegramChatId = chatId;
+    targetUser.telegramUsername = from?.username || null;
+    targetUser.telegramLinkedAt = new Date();
+    targetUser.telegramNotifEnabled = true;
+    await targetUser.save();
+    ticket.chatId = chatId;
+    ticket.telegramUsername = from?.username || null;
+    ticket.completed = true;
+    await ticket.save();
+    return '✅ Akun ArulzXD Store berhasil ditautkan.';
+}
+
+// Menu akun jika sudah tertaut; jika belum, hanya informasi bot khusus notifikasi (tanpa tombol).
+async function buildAccountView(chatId, from) {
+    const name = tgEsc(from?.first_name || 'Kak');
+    const linkedUser = await UserV2.findOne({ telegramChatId: chatId })
+        .select('username email telegramNotifEnabled').lean();
+
+    if (!linkedUser) {
+        return {
+            text: [
+                `👋 <b>Halo, ${name}!</b>`,
+                '',
+                '🤖 <b>Bot Notifikasi ArulzXD Store</b>',
+                'Bot ini khusus untuk notifikasi, bukan untuk transaksi atau chat. Yang dikirim ke sini:',
+                '• ✅ Transaksi berhasil',
+                '• ❌ Transaksi dibatalkan',
+                '• 📢 Update dan informasi dari ArulzXD Store',
+                '',
+                `Akun Telegram ini belum terhubung. Untuk menautkan, buka ${tgEsc(BASE_URL)}/profile, lalu pilih <b>Notifikasi Telegram Bot</b> dan tautkan akun Anda.`
+            ].join('\n'),
+            keyboard: null
+        };
+    }
+
+    const notifOn = linkedUser.telegramNotifEnabled !== false;
+    const emailLine = String(linkedUser.email || '').endsWith('@telegram.user')
+        ? [] : [`• <b>Email:</b> ${tgEsc(linkedUser.email)}`];
+    return {
+        text: [
+            `👋 <b>Halo, ${name}!</b>`,
+            '',
+            '✅ Akun Telegram Anda terhubung ke ArulzXD Store:',
+            `• <b>Username:</b> ${tgEsc(linkedUser.username)}`,
+            ...emailLine,
+            `• <b>Notifikasi:</b> ${notifOn ? 'Aktif ✅' : 'Nonaktif ❌'}`,
+            '',
+            'Bot ini khusus notifikasi: transaksi berhasil, transaksi dibatalkan, dan update dari ArulzXD Store.',
+            '',
+            '⚙️ <b>Pengaturan Akun</b>'
+        ].join('\n'),
+        keyboard: [
+            [{ text: notifOn ? '🔕 Matikan Notifikasi' : '🔔 Aktifkan Notifikasi', callback_data: 'tg:toggle' }],
+            [{ text: '🔌 Putuskan Akun', callback_data: 'tg:unlink' }],
+            [{ text: '🌐 Buka Profil', url: `${BASE_URL}/profile` }]
+        ]
+    };
+}
+
+// Dipanggil setelah user lolos kewajiban join channel.
+async function finishStartFlow(chatId, from, rawToken, messageRef = null) {
+    let notice = '';
+    if (rawToken) notice = await completeLinkTicket(rawToken, chatId, from);
+    const view = await buildAccountView(chatId, from);
+    const text = notice ? `${notice}\n\n${view.text}` : view.text;
+    await tgSendOrEdit(chatId, messageRef, text, view.keyboard);
+}
+
+async function handleTelegramStart(msg, text) {
+    const chatId = String(msg.chat.id);
+    const payload = text.split(/\s+/)[1] || '';
+    const linkMatch = payload.match(/^link_([a-f0-9]{48})$/i);
+    const rawToken = linkMatch ? linkMatch[1] : '';
+
+    const member = await isChannelMember(msg.from?.id);
+    if (!member.ok) {
+        if (member.error) {
+            await tgSendOrEdit(chatId, null, '⚠️ Verifikasi channel sedang bermasalah. Coba lagi beberapa saat lagi.', null);
+            return;
+        }
+        await sendJoinGate(chatId, rawToken);
+        return;
+    }
+    await finishStartFlow(chatId, msg.from, rawToken);
+}
+
+async function handleTelegramCallback(cq) {
+    const answer = (text, alert = false) => tgCall('answerCallbackQuery', {
+        callback_query_id: cq.id,
+        ...(text ? { text, show_alert: alert } : {})
+    }).catch(() => {});
+
+    const chat = cq.message?.chat;
+    if (!chat || chat.type !== 'private') return answer();
+    const chatId = String(chat.id);
+    const messageRef = { chat_id: chat.id, message_id: cq.message.message_id };
+    const data = String(cq.data || '');
+
+    // Tombol "Saya sudah join"
+    if (data === 'joined' || data.startsWith('joined:')) {
+        const member = await isChannelMember(cq.from?.id);
+        if (!member.ok) {
+            return answer(
+                member.error
+                    ? 'Verifikasi gagal. Coba lagi beberapa saat lagi.'
+                    : 'Kamu belum join channel. Join dulu, lalu tekan tombol ini lagi.',
+                true
+            );
+        }
+        await answer();
+        const token = data.startsWith('joined:') ? data.slice(7) : '';
+        return finishStartFlow(chatId, cq.from, /^[a-f0-9]{48}$/i.test(token) ? token : '', messageRef);
+    }
+
+    // Menu pengaturan akun
+    if (data.startsWith('tg:')) {
+        const user = await UserV2.findOne({ telegramChatId: chatId });
+        if (!user) {
+            await answer('Akun belum tertaut ke bot ini.', true);
+            const view = await buildAccountView(chatId, cq.from);
+            return tgSendOrEdit(chatId, messageRef, view.text, view.keyboard);
+        }
+
+        if (data === 'tg:toggle') {
+            user.telegramNotifEnabled = user.telegramNotifEnabled === false;
+            await user.save();
+            await answer(user.telegramNotifEnabled ? 'Notifikasi diaktifkan.' : 'Notifikasi dinonaktifkan.');
+        } else if (data === 'tg:unlink') {
+            await answer();
+            return tgSendOrEdit(
+                chatId,
+                messageRef,
+                '🔌 <b>Putuskan akun?</b>\n\nAnda tidak akan menerima notifikasi lagi di Telegram ini sampai menautkan ulang dari halaman profil.',
+                [[
+                    { text: 'Ya, putuskan', callback_data: 'tg:unlink_yes' },
+                    { text: 'Batal', callback_data: 'tg:menu' }
+                ]]
+            );
+        } else if (data === 'tg:unlink_yes') {
+            user.telegramChatId = null;
+            user.telegramUsername = null;
+            user.telegramNotifEnabled = false;
+            await user.save();
+            await answer('Akun diputuskan.');
+        } else {
+            await answer();
+        }
+
+        const view = await buildAccountView(chatId, cq.from);
+        return tgSendOrEdit(chatId, messageRef, view.text, view.keyboard);
+    }
+
+    return answer();
+}
+
 app.post('/api/telegram/webhook', async (req, res) => {
     try {
+        // Tolak request yang bukan dari Telegram (secret_token dipasang saat setWebhook).
+        if (req.get('x-telegram-bot-api-secret-token') !== TELEGRAM_WEBHOOK_SECRET) {
+            return res.sendStatus(401);
+        }
         await connectDB();
-        const update = req.body;
+        const update = req.body || {};
 
-        // 1. HANDLER PRIVATE CHAT BOT UNTUK USER (PERINTAH /START & INFO STATUS TAUTAN)
-        if (update && update.message && update.message.chat && update.message.chat.type === 'private') {
-            const userChatId = String(update.message.chat.id);
-            const firstName = update.message.from?.first_name || 'Kak';
-            const textMsg = (update.message.text || '').trim();
-
-            if (TELEGRAM_BOT_TOKEN && textMsg.startsWith('/start')) {
-                const startPayload = textMsg.split(/\s+/)[1] || '';
-                const ticketMatch = startPayload.match(/^(link)_([a-f0-9]{48})$/i);
-                if (ticketMatch) {
-                    const [, ticketType, rawToken] = ticketMatch;
-                    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-                    const ticket = await TelegramTicket.findOne({ tokenHash, type: ticketType.toLowerCase(), completed: false });
-                    if (ticket) {
-                        const targetUser = await UserV2.findById(ticket.userId);
-                        if (targetUser) {
-                            const conflicting = await UserV2.findOne({ telegramChatId: userChatId, _id: { $ne: targetUser._id } });
-                            if (!conflicting) {
-                                targetUser.telegramChatId = userChatId;
-                                targetUser.telegramUsername = update.message.from?.username || null;
-                                targetUser.telegramLinkedAt = new Date();
-                                await targetUser.save();
-                                ticket.chatId = userChatId;
-                                ticket.telegramUsername = update.message.from?.username || null;
-                                ticket.completed = true;
-                                await ticket.save();
-                                await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-                                    chat_id: userChatId, text: '✅ Akun ArulzXD Store berhasil ditautkan. Notifikasi akun akan dikirim ke chat ini.'
-                                }).catch(() => {});
-                            } else {
-                                await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-                                    chat_id: userChatId, text: '⚠️ Telegram ini sudah tertaut ke akun lain.'
-                                }).catch(() => {});
-                            }
-                        }
-                        return res.sendStatus(200);
-                    }
-                }
-                const linkedUser = await UserV2.findOne({ telegramChatId: userChatId }).select('username email').lean();
-
-                const replyText = linkedUser
-                    ? `👋 <b>Halo, ${firstName}!</b>\n\n✅ Akun Telegram Anda sudah terhubung dengan akun ArulzXD Store:\n• <b>Username:</b> ${linkedUser.username}\n• <b>Email:</b> ${linkedUser.email}\n\nSemua notifikasi promo, informasi sistem, dan update terbaru akan dikirim langsung ke chat ini.`
-                    : `👋 <b>Selamat datang di Bot Notifikasi ArulzXD Store, ${firstName}!</b>\n\nBot ini siap mengirimkan notifikasi instan langsung ke private chat Anda.\n\n🔗 <b>Cara Menautkan Akun:</b>\n1. Buka <a href="${BASE_URL}/profile">${BASE_URL}/profile</a>\n2. Gulir ke bagian <b>Notifikasi Telegram Bot</b>\n3. Klik tombol Tautkan Bot Telegram untuk menghubungkan akun Anda.`;
-
-                await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-                    chat_id: userChatId,
-                    text: replyText,
-                    parse_mode: 'HTML',
-                    disable_web_page_preview: true
-                }).catch((e) => console.error('Gagal balas /start user:', e.response?.data || e.message));
-            }
-
+        if (update.callback_query) {
+            await handleTelegramCallback(update.callback_query);
             return res.sendStatus(200);
         }
 
-        // 2. HANDLER CALLBACK QUERY ADMIN (KONFIRMASI / BATALKAN DEPOSIT QRIS V2)
-        if (update && update.callback_query) {
-            const cq = update.callback_query;
-            const data = cq.data || '';
-            const chatId = cq.message?.chat?.id;
-            const messageId = cq.message?.message_id;
-
-            // Validasi hanya channel/grup admin yang berhak klik
-            if (String(chatId) !== String(TELEGRAM_ADMIN_CHAT_ID)) {
-                await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/answerCallbackQuery`, {
-                    callback_query_id: cq.id,
-                    text: 'Akses ditolak! Hanya Admin.',
-                    show_alert: true
-                }).catch(() => {});
-                return res.sendStatus(200);
-            }
-
-            if (data.startsWith('dep_approve_')) {
-                const orderId = data.replace('dep_approve_', '').trim();
-                const result = await approveDepositQrisV2(orderId, 'Telegram Admin');
-
-                await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/answerCallbackQuery`, {
-                    callback_query_id: cq.id,
-                    text: result.message.slice(0, 190),
-                    show_alert: true
-                }).catch(() => {});
-
-                if (result.ok && messageId) {
-                    const waktuWib = moment().tz('Asia/Jakarta').format('HH:mm:ss');
-                    const baseCaption = (cq.message.caption || '').replace(/\n\n(✅|❌).*$/s, '');
-                    const newCaption = `${baseCaption}\n\n✅ <b>DIKONFIRMASI OLEH ADMIN</b> (${waktuWib} WIB)`;
-
-                    await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/editMessageCaption`, {
-                        chat_id: chatId,
-                        message_id: messageId,
-                        caption: newCaption,
-                        parse_mode: 'HTML',
-                        reply_markup: { inline_keyboard: [] }
-                    }).catch((e) => console.error('Edit caption gagal:', e.response?.data || e.message));
-                }
-            } else if (data.startsWith('dep_cancel_')) {
-                const orderId = data.replace('dep_cancel_', '').trim();
-                const result = await cancelDepositQrisV2(orderId, 'Telegram Admin');
-
-                await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/answerCallbackQuery`, {
-                    callback_query_id: cq.id,
-                    text: result.message.slice(0, 190),
-                    show_alert: true
-                }).catch(() => {});
-
-                if (result.ok && messageId) {
-                    const waktuWib = moment().tz('Asia/Jakarta').format('HH:mm:ss');
-                    const baseCaption = (cq.message.caption || '').replace(/\n\n(✅|❌).*$/s, '');
-                    const newCaption = `${baseCaption}\n\n❌ <b>DIBATALKAN OLEH ADMIN</b> (${waktuWib} WIB)`;
-
-                    await axios.post(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/editMessageCaption`, {
-                        chat_id: chatId,
-                        message_id: messageId,
-                        caption: newCaption,
-                        parse_mode: 'HTML',
-                        reply_markup: { inline_keyboard: [] }
-                    }).catch((e) => console.error('Edit caption gagal:', e.response?.data || e.message));
-                }
+        const msg = update.message;
+        if (TELEGRAM_BOT_TOKEN && msg && msg.chat && msg.chat.type === 'private') {
+            const text = String(msg.text || '').trim();
+            if (/^\/start(@\w+)?(\s|$)/i.test(text)) {
+                await handleTelegramStart(msg, text);
             }
         }
 
