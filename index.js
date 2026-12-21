@@ -102,6 +102,25 @@ function parseArulzPayCreate(body) {
     };
 }
 
+// Samakan biaya layanan di database dengan fee_amount terbaru dari gateway (hanya biaya, tidak mengubah saldo).
+async function syncGatewayFee(orderId, payload, root = {}) {
+    try {
+        const rawFee = payload?.fee_amount ?? root?.fee_amount;
+        if (rawFee === undefined || rawFee === null || rawFee === '') return;
+        const fee = Number(rawFee);
+        if (!Number.isFinite(fee) || fee < 0) return;
+        const rawPayer = payload?.fee_payer ?? root?.fee_payer;
+        const set = { gatewayFeeAmount: fee, 'itemDetails.fee': fee };
+        if (rawPayer) {
+            set.gatewayFeePayer = String(rawPayer).toLowerCase();
+            set['itemDetails.feePayer'] = String(rawPayer).toLowerCase();
+        }
+        await TransactionV2.updateOne({ orderId }, { $set: set });
+    } catch (err) {
+        console.error('⚠️ Gagal sinkron fee gateway:', err.message);
+    }
+}
+
 async function checkArulzPayInvoiceStatus(orderId, invoiceId) {
     if (!invoiceId) return null;
 
@@ -139,6 +158,7 @@ async function checkArulzPayInvoiceStatus(orderId, invoiceId) {
             throw providerError;
         }
         const payload = raw.data && typeof raw.data === 'object' ? raw.data : raw;
+        await syncGatewayFee(orderId, payload, raw);
         const status = payload.status || raw.status;
         return typeof status === 'string' ? status : null;
     } catch (error) {
@@ -574,6 +594,8 @@ const transactionSchemaV2 = new mongoose.Schema({
         qty: Number,
         phone: String,
         note: String,
+        fee: { type: Number, default: 0 },
+        feePayer: { type: String, default: 'merchant' },
         variantGroup: { type: String, default: "" },
         variantOption: { type: String, default: "" }
     },
@@ -3287,6 +3309,8 @@ app.get('/transactions/:orderId', async (req, res) => {
             data: {
                 ...trx,
                 depositAmount: trx.itemDetails?.harga || trx.amount,
+                feeAmount: Number(trx.gatewayFeeAmount ?? trx.itemDetails?.fee ?? 0) || 0,
+                feePayer: trx.gatewayFeePayer || trx.itemDetails?.feePayer || 'merchant',
                 payment: {
                     qrString: trx.paymentNumber || '',
                     qrImageUrl: trx.qrImageUrl || ''
@@ -3574,6 +3598,11 @@ app.post('/api/deposit/qris', checkAuthSession, async (req, res) => {
         if (!Number.isSafeInteger(paidAmount) || paidAmount < 1000 || paidAmount > 10000000) {
             throw new Error('Gateway mengembalikan nominal invoice yang tidak valid.');
         }
+        // Saldo yang masuk = field "amount" dari gateway (bukan wallet_credit / total_amount).
+        const creditAmount = Number(invoice.amount) || amount;
+        if (!Number.isSafeInteger(creditAmount) || creditAmount < 1000 || creditAmount > 10000000) {
+            throw new Error('Gateway mengembalikan nominal saldo yang tidak valid.');
+        }
         const expiresAt = invoice.expiresAt && !Number.isNaN(new Date(invoice.expiresAt).getTime())
             ? new Date(invoice.expiresAt)
             : new Date(Date.now() + 15 * 60 * 1000);
@@ -3593,8 +3622,8 @@ app.post('/api/deposit/qris', checkAuthSession, async (req, res) => {
             userEmail: customerEmail,
             status: normalizeGatewayStatus(invoice.status),
             itemDetails: {
-                nama: `Deposit Saldo QRIS Rp ${amount.toLocaleString('id-ID')}`,
-                harga: amount,
+                nama: `Deposit Saldo QRIS Rp ${creditAmount.toLocaleString('id-ID')}`,
+                harga: creditAmount,
                 fee: invoice.feeAmount,
                 feePayer: invoice.feePayer || 'merchant',
                 buyer: customerEmail,
@@ -3608,7 +3637,7 @@ app.post('/api/deposit/qris', checkAuthSession, async (req, res) => {
             status: true,
             data: {
                 ...newTransaction.toObject(),
-                depositAmount: amount,
+                depositAmount: creditAmount,
                 feeAmount: invoice.feeAmount,
                 feePayer: invoice.feePayer || 'merchant',
                 totalPayAmount: paidAmount,
@@ -3705,9 +3734,11 @@ app.post('/webhooks', async (req, res) => {
             return res.status(404).json({ success: false, status: false, message: 'Invoice QRIS tidak ditemukan.' });
         }
         const webhookAmount = Number(payload.amount ?? event.amount);
-        if (Number.isFinite(webhookAmount) && webhookAmount > 0 && webhookAmount !== Number(transaction.amount)) {
+        const acceptedAmounts = [Number(transaction.amount), Number(transaction.itemDetails?.harga)].filter(Number.isFinite);
+        if (Number.isFinite(webhookAmount) && webhookAmount > 0 && !acceptedAmounts.includes(webhookAmount)) {
             return res.status(409).json({ success: false, status: false, message: 'Nominal webhook tidak sesuai dengan invoice.' });
         }
+        await syncGatewayFee(transaction.orderId, payload, event);
         if (eventStatus) {
             await processAxpQrisSettlement(transaction.orderId, eventStatus);
         }
