@@ -3600,7 +3600,7 @@ app.post('/api/deposit/qris', checkAuthSession, async (req, res) => {
                 buyer: customerEmail,
                 phone: customerPhone
             },
-            expiredAt
+            expiredAt: expiresAt
         });
         await newTransaction.save();
 
