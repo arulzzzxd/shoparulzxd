@@ -81,6 +81,13 @@ const arulzPayHeaders = (includeJson = false) => ({
     'x-api-key': AXP_API_KEY
 });
 
+// fee_payer dari gateway: "merchant" = biaya ditanggung merchant, selain itu ditanggung pembeli (customer).
+function normalizeFeePayer(value) {
+    const v = String(value || '').toLowerCase().trim();
+    if (!v || v.includes('merchant') || v.includes('seller') || v.includes('owner')) return 'merchant';
+    return 'customer';
+}
+
 function parseArulzPayCreate(body) {
     const root = body && typeof body === 'object' ? body : {};
     const payload = root.data && typeof root.data === 'object' ? root.data : root;
@@ -94,7 +101,7 @@ function parseArulzPayCreate(body) {
         amount: Number(pick('amount')) || null,
         totalAmount: Number(pick('total_amount')) || null,
         feeAmount: Number(pick('fee_amount')) || 0,
-        feePayer: String(pick('fee_payer', 'merchant') || 'merchant').toLowerCase(),
+        feePayer: normalizeFeePayer(pick('fee_payer', 'merchant')),
         walletCredit: Number(pick('wallet_credit')) || null,
         uniqueCode: Number(pick('unique_code')) || 0,
         status: String(pick('status', 'pending') || 'pending').toLowerCase(),
@@ -102,20 +109,41 @@ function parseArulzPayCreate(body) {
     };
 }
 
-// Samakan biaya layanan di database dengan fee_amount terbaru dari gateway (hanya biaya, tidak mengubah saldo).
+// Samakan fee, fee_payer, wallet_credit, dan total bayar di database dengan data terbaru dari gateway.
+// Saldo yang masuk (itemDetails.harga = field "amount") sengaja tidak pernah diubah di sini.
 async function syncGatewayFee(orderId, payload, root = {}) {
     try {
-        const rawFee = payload?.fee_amount ?? root?.fee_amount;
-        if (rawFee === undefined || rawFee === null || rawFee === '') return;
-        const fee = Number(rawFee);
-        if (!Number.isFinite(fee) || fee < 0) return;
-        const rawPayer = payload?.fee_payer ?? root?.fee_payer;
-        const set = { gatewayFeeAmount: fee, 'itemDetails.fee': fee };
-        if (rawPayer) {
-            set.gatewayFeePayer = String(rawPayer).toLowerCase();
-            set['itemDetails.feePayer'] = String(rawPayer).toLowerCase();
+        const pickRaw = (key) => payload?.[key] ?? root?.[key];
+        const set = {};
+
+        const rawFee = pickRaw('fee_amount');
+        if (rawFee !== undefined && rawFee !== null && rawFee !== '') {
+            const fee = Number(rawFee);
+            if (Number.isFinite(fee) && fee >= 0) {
+                set.gatewayFeeAmount = fee;
+                set['itemDetails.fee'] = fee;
+            }
         }
-        await TransactionV2.updateOne({ orderId }, { $set: set });
+
+        const rawPayer = pickRaw('fee_payer');
+        if (rawPayer) {
+            const payer = normalizeFeePayer(rawPayer);
+            set.gatewayFeePayer = payer;
+            set['itemDetails.feePayer'] = payer;
+        }
+
+        const walletCredit = Number(pickRaw('wallet_credit'));
+        if (Number.isFinite(walletCredit) && walletCredit > 0) {
+            set.gatewayWalletCredit = walletCredit;
+        }
+
+        const totalAmount = Number(pickRaw('total_amount'));
+        if (Number.isSafeInteger(totalAmount) && totalAmount >= 1000 && totalAmount <= 10000000) {
+            set.amount = totalAmount;
+        }
+
+        if (!Object.keys(set).length) return;
+        await TransactionV2.updateOne({ orderId, type: 'DEPOSIT' }, { $set: set });
     } catch (err) {
         console.error('⚠️ Gagal sinkron fee gateway:', err.message);
     }
@@ -3310,7 +3338,8 @@ app.get('/transactions/:orderId', async (req, res) => {
                 ...trx,
                 depositAmount: trx.itemDetails?.harga || trx.amount,
                 feeAmount: Number(trx.gatewayFeeAmount ?? trx.itemDetails?.fee ?? 0) || 0,
-                feePayer: trx.gatewayFeePayer || trx.itemDetails?.feePayer || 'merchant',
+                feePayer: normalizeFeePayer(trx.gatewayFeePayer || trx.itemDetails?.feePayer),
+                totalPayAmount: Number(trx.amount) || 0,
                 payment: {
                     qrString: trx.paymentNumber || '',
                     qrImageUrl: trx.qrImageUrl || ''
@@ -3613,7 +3642,7 @@ app.post('/api/deposit/qris', checkAuthSession, async (req, res) => {
             gatewayReferenceId: invoice.referenceId || orderId,
             paymentUrl: invoice.paymentUrl,
             gatewayFeeAmount: invoice.feeAmount,
-            gatewayFeePayer: invoice.feePayer || 'merchant',
+            gatewayFeePayer: invoice.feePayer,
             gatewayWalletCredit: invoice.walletCredit,
             amount: paidAmount,
             paymentNumber: invoice.qrString,
@@ -3625,7 +3654,7 @@ app.post('/api/deposit/qris', checkAuthSession, async (req, res) => {
                 nama: `Deposit Saldo QRIS Rp ${creditAmount.toLocaleString('id-ID')}`,
                 harga: creditAmount,
                 fee: invoice.feeAmount,
-                feePayer: invoice.feePayer || 'merchant',
+                feePayer: invoice.feePayer,
                 buyer: customerEmail,
                 phone: customerPhone
             },
@@ -3639,7 +3668,7 @@ app.post('/api/deposit/qris', checkAuthSession, async (req, res) => {
                 ...newTransaction.toObject(),
                 depositAmount: creditAmount,
                 feeAmount: invoice.feeAmount,
-                feePayer: invoice.feePayer || 'merchant',
+                feePayer: invoice.feePayer,
                 totalPayAmount: paidAmount,
                 payment: {
                     qrString: invoice.qrString || '',
