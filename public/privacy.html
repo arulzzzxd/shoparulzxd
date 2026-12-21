@@ -394,10 +394,10 @@
                             <span class="bg-black text-neoYellow font-mono font-extrabold text-[10px] px-1.5 py-0.5 shrink-0">05</span>
                             <span class="truncate font-cyber font-extrabold uppercase">Program Referral &amp; Anti-Kecurangan</span>
                         </button>
-                        <button type="button" onclick="selectNeoPolicy('pasal-6', 'PASAL 06 • Deposit Saldo, QRIS V1 & QRIS V2')"
+                        <button type="button" onclick="selectNeoPolicy('pasal-6', 'PASAL 06 • Deposit Saldo dengan QRIS')"
                                 class="w-full text-left px-3 py-2.5 bg-white hover:bg-neoYellow transition-colors flex items-center gap-2 text-xs font-bold text-black">
                             <span class="bg-black text-neoYellow font-mono font-extrabold text-[10px] px-1.5 py-0.5 shrink-0">06</span>
-                            <span class="truncate font-cyber font-extrabold uppercase">Deposit Saldo, QRIS V1 &amp; QRIS V2</span>
+                            <span class="truncate font-cyber font-extrabold uppercase">Deposit Saldo dengan QRIS</span>
                         </button>
                         <button type="button" onclick="selectNeoPolicy('pasal-7', 'PASAL 07 • Transaksi Produk Digital & Hak Cipta')"
                                 class="w-full text-left px-3 py-2.5 bg-white hover:bg-neoPink transition-colors flex items-center gap-2 text-xs font-bold text-black">
@@ -878,7 +878,7 @@
             </div>
         </section>
 
-        <!-- PASAL 6: DEPOSIT SALDO, GATEWAY QRIS V1 & QRIS V2 -->
+        <!-- PASAL 6: DEPOSIT SALDO MELALUI QRIS -->
         <section id="pasal-6" class="policy-section is-collapsed neo-rect bg-white overflow-hidden animate-card-in" style="animation-delay: 0.2s;">
             <button type="button" onclick="togglePolicySection('pasal-6')" class="policy-trigger bg-neoYellow border-b-[2.5px] border-black px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
@@ -894,10 +894,10 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="bg-black text-neoYellow font-mono font-extrabold text-[10px] px-1.5 py-0.5">PASAL 06</span>
                             <h2 class="text-sm sm:text-base font-extrabold font-cyber uppercase tracking-tight text-black">
-                                Deposit Saldo, Gateway QRIS V1 &amp; QRIS V2
+                                Deposit Saldo dengan QRIS
                             </h2>
                         </div>
-                        <p class="text-[11px] font-bold text-black/80">Prosedur top-up saldo, verifikasi bukti transfer, biaya layanan, dan sifat saldo</p>
+                        <p class="text-[11px] font-bold text-black/80">Ketentuan pembuatan invoice, verifikasi pembayaran otomatis, biaya, dan penggunaan saldo</p>
                     </div>
                 </div>
                 <span class="w-8 h-8 bg-white border-2 border-black flex items-center justify-center shadow-[2px_2px_0px_#000] shrink-0">
@@ -911,41 +911,28 @@
                 <div class="policy-body-inner">
                     <div class="p-5 sm:p-6 space-y-3.5 text-xs sm:text-sm font-bold text-slate-800 leading-relaxed">
                         <p>
-                            Layanan isi ulang saldo pada halaman <code class="bg-neoBg px-1.5 py-0.5 border border-black font-mono text-[11px]">/deposit</code> mencatat nomor WhatsApp aktif Anda sebagai kontak konfirmasi transaksi serta menghasilkan nomor invoice unik:
+                            Layanan isi ulang saldo pada halaman <code class="bg-neoBg px-1.5 py-0.5 border border-black font-mono text-[11px]">/deposit</code> hanya menyediakan satu metode pembayaran, yaitu QRIS. Setiap permintaan deposit menghasilkan invoice unik yang memuat nominal dan batas waktu pembayaran:
                         </p>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                            <div class="neo-subcard bg-neoBg p-4 space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="inline-flex items-center gap-1.5 font-cyber font-extrabold text-xs uppercase bg-neoCyan border border-black px-2 py-0.5">
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square">
-                                            <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
-                                        </svg>
-                                        QRIS V1 • OTOMATIS
-                                    </span>
-                                    <span class="font-mono text-[10px] font-extrabold text-slate-600">WEBHOOK HMAC</span>
-                                </div>
-                                <p class="text-xs font-bold text-slate-700 leading-relaxed pt-1">
-                                    Saldo masuk otomatis dalam hitungan detik setelah pembayaran berhasil dipindai. Biaya layanan sebesar <strong>0.7% + Rp 290</strong> (nominal &lt; Rp 150.000) atau <strong>0.95% flat</strong> (nominal &ge; Rp 150.000).
-                                </p>
+                        <div class="neo-subcard bg-neoBg p-4 space-y-2">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <span class="inline-flex items-center gap-1.5 font-cyber font-extrabold text-xs uppercase bg-neoCyan border border-black px-2 py-0.5">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square">
+                                        <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>
+                                    </svg>
+                                    QRIS • VERIFIKASI OTOMATIS
+                                </span>
+                                <span class="font-mono text-[10px] font-extrabold text-slate-600">INVOICE UNIK</span>
                             </div>
-
-                            <div class="neo-subcard bg-neoBg p-4 space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="inline-flex items-center gap-1.5 font-cyber font-extrabold text-xs uppercase bg-neoGreen border border-black px-2 py-0.5">
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square">
-                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                                            <polyline points="17 8 12 3 7 8"/>
-                                            <line x1="12" y1="3" x2="12" y2="15"/>
-                                        </svg>
-                                        QRIS V2 • UPLOAD BUKTI
-                                    </span>
-                                    <span class="font-mono text-[10px] font-extrabold text-slate-600">AUDIT ADMIN</span>
-                                </div>
-                                <p class="text-xs font-bold text-slate-700 leading-relaxed pt-1">
-                                    Gambar bukti transfer yang Anda unggah hanya diakses oleh Administrator untuk verifikasi mutasi rekening. Biaya layanan sebesar <strong>0.7% + Rp 250</strong> (&lt; Rp 150.000) atau <strong>0.95% flat</strong> (&ge; Rp 150.000).
-                                </p>
-                            </div>
+                            <p class="text-xs font-bold text-slate-700 leading-relaxed">
+                                Pengguna memilih nominal deposit, kemudian sistem membuat invoice QRIS melalui gateway pembayaran yang terhubung. Pembayaran dipantau melalui status invoice dan notifikasi webhook yang diverifikasi menggunakan tanda tangan digital. Saldo hanya ditambahkan setelah pembayaran dinyatakan berhasil oleh gateway.
+                            </p>
+                            <p class="text-xs font-bold text-slate-700 leading-relaxed">
+                                Batas nominal deposit adalah <strong>Rp1.000 hingga Rp10.000.000</strong> per transaksi. Masa berlaku invoice ditampilkan pada halaman pembayaran. Invoice yang kedaluwarsa atau dibatalkan tidak menambahkan saldo ke akun.
+                            </p>
+                            <p class="text-xs font-bold text-slate-700 leading-relaxed">
+                                Biaya gateway mengikuti informasi yang diberikan penyedia pembayaran. Pada konfigurasi saat ini, biaya ditanggung merchant sehingga nominal yang dibayarkan pengguna sama dengan nominal deposit yang dipilih. Rincian total pembayaran ditampilkan sebelum invoice dibuat.
+                            </p>
                         </div>
 
                         <div class="bg-neoYellow/40 border-2 border-black p-3.5 flex items-start gap-2.5 text-xs font-bold text-black">

@@ -163,12 +163,7 @@
             background-color: #FFDF4F !important;
         }
 
-        /* Touchscreen Pinch & Pan Area untuk Bukti Transfer */
-        #lightboxScrollArea {
-            touch-action: pan-x pan-y pinch-zoom;
-            -webkit-overflow-scrolling: touch;
-        }
-    </style>
+            </style>
 
     <style id="arulzxd-performance-guards">
         @media (prefers-reduced-motion: reduce) {
@@ -209,50 +204,9 @@
     <main class="max-w-6xl mx-auto px-4 py-6 w-full flex-1 space-y-6">
 
         <!-- ======================================================= -->
-        <!-- SECTION 1: VERIFIKASI BUKTI DEPOSIT QRIS                -->
+        <!-- SECTION 1: PANEL LIVE CHAT PENGGUNA                     -->
         <!-- ======================================================= -->
-        <section id="sectionDeposits" class="space-y-4">
-            <div class="p-4 sm:p-5 neo-box bg-neoCyan flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative overflow-hidden">
-                <div class="relative z-10">
-                    <h1 class="text-lg sm:text-2xl font-extrabold font-cyber text-black flex items-center gap-2 uppercase tracking-tight">
-                        <span class="w-8 h-8 bg-black text-neoYellow border-2 border-black flex items-center justify-center text-xs shadow-[2px_2px_0px_#fff]">
-                            <i class="fa-solid fa-file-invoice-dollar"></i>
-                        </span>
-                        Verifikasi Deposit QRIS
-                    </h1>
-                    <p class="text-xs font-bold text-black mt-1.5">Sentuh gambar bukti pembayaran untuk memperbesar (2X, 3X, 4X), konfirmasi saldo, atau kelola hapus riwayat.</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 shrink-0 relative z-10">
-                    <button onclick="bulkDeleteDepositsPrompt()" class="neo-btn bg-neoPink text-white font-cyber font-extrabold px-3.5 py-2.5 text-xs flex items-center justify-center gap-1.5 uppercase tracking-wider">
-                        <i class="fa-solid fa-trash-can"></i> Kelola Hapus
-                    </button>
-                    <button onclick="loadDepositsQris()" class="neo-btn bg-white text-black font-cyber font-extrabold px-4 py-2.5 text-xs flex items-center justify-center gap-2 uppercase tracking-wider">
-                        <i class="fa-solid fa-rotate-right"></i> Refresh Data
-                    </button>
-                </div>
-            </div>
-
-            <!-- FILTER STATUS SEJAJAR -->
-            <div class="grid grid-cols-5 gap-1.5 sm:gap-2">
-                <button onclick="setDepositFilter('all')" id="filterAll" class="neo-btn bg-neoYellow px-1 sm:px-3 py-2 text-[9.5px] sm:text-xs font-cyber font-extrabold uppercase text-center truncate">Semua</button>
-                <button onclick="setDepositFilter('waiting_verification')" id="filterWaiting" class="neo-btn bg-white px-1 sm:px-3 py-2 text-[9.5px] sm:text-xs font-cyber font-extrabold uppercase text-center truncate">Perlu Dicek</button>
-                <button onclick="setDepositFilter('pending')" id="filterPending" class="neo-btn bg-white px-1 sm:px-3 py-2 text-[9.5px] sm:text-xs font-cyber font-extrabold uppercase text-center truncate">Belum Upload</button>
-                <button onclick="setDepositFilter('success')" id="filterSuccess" class="neo-btn bg-white px-1 sm:px-3 py-2 text-[9.5px] sm:text-xs font-cyber font-extrabold uppercase text-center truncate">Sukses</button>
-                <button onclick="setDepositFilter('cancelled')" id="filterCancelled" class="neo-btn bg-white px-1 sm:px-3 py-2 text-[9.5px] sm:text-xs font-cyber font-extrabold uppercase text-center truncate">Dibatalkan</button>
-            </div>
-
-            <!-- DAFTAR KARTU DEPOSIT QRIS -->
-            <div id="adminDepositsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="neo-box p-6 text-center text-xs font-mono font-bold col-span-full">
-                    Memuat data deposit QRIS...
-                </div>
-            </div>
-        </section>
-
-        <!-- ======================================================= -->
-        <!-- SECTION 2: PANEL LIVE CHAT PENGGUNA                     -->
-        <!-- ======================================================= -->
-        <section id="sectionChat" class="hidden space-y-5">
+        <section id="sectionChat" class="space-y-5">
             <div class="p-4 sm:p-5 neo-box bg-neoPink flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
                     <h1 class="text-lg sm:text-2xl font-extrabold font-cyber text-black flex items-center gap-2 uppercase tracking-tight">
@@ -299,7 +253,7 @@
         </section>
 
         <!-- ======================================================= -->
-        <!-- SECTION 3: PUSAT NOTIFIKASI (TAMBAH, EDIT, KELOLA)      -->
+        <!-- SECTION 2: PUSAT NOTIFIKASI (TAMBAH, EDIT, KELOLA)      -->
         <!-- ======================================================= -->
         <section id="sectionNotifications" class="hidden space-y-5">
             <div class="p-4 sm:p-5 neo-box bg-neoYellow flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -586,7 +540,7 @@
         </section>
         
                 <!-- ======================================================= -->
-        <!-- SECTION 4: GENERATOR PRODUK & MULTI-VARIAN SHOPEE-STYLE -->
+        <!-- SECTION 3: GENERATOR PRODUK & MULTI-VARIAN SHOPEE-STYLE -->
         <!-- ======================================================= -->
         <section id="sectionProducts" class="hidden space-y-5">
             <div class="p-4 sm:p-5 neo-box bg-neoPurple flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -848,7 +802,7 @@
         </section>
 
         <!-- ======================================================= -->
-        <!-- SECTION 5: GENERATOR & KELOLA VOUCHER DISKON            -->
+        <!-- SECTION 4: GENERATOR & KELOLA VOUCHER DISKON            -->
         <!-- ======================================================= -->
         <section id="sectionVouchers" class="hidden space-y-5">
             <div class="p-4 sm:p-5 neo-box bg-neoGreen flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -1130,56 +1084,12 @@
     </main>
 
     <!-- ======================================================= -->
-    <!-- MODAL LIGHTBOX PEMBESAR GAMBAR BUKTI TRANSFER           -->
-    <!-- ======================================================= -->
-    <div id="proofLightboxModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-xs flex items-center justify-center p-2 sm:p-6">
-        <div class="neo-box bg-neoBg w-full max-w-4xl max-h-[94vh] flex flex-col overflow-hidden">
-            <div class="bg-neoYellow border-b-[3px] border-black px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-7 h-7 bg-black text-neoYellow border-2 border-black flex items-center justify-center text-xs shrink-0">
-                        <i class="fa-solid fa-magnifying-glass-plus"></i>
-                    </span>
-                    <span id="lightboxModalTitle" class="font-cyber font-extrabold text-xs sm:text-sm uppercase truncate">
-                        Bukti Pembayaran
-                    </span>
-                </div>
-                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <button type="button" onclick="cycleLightboxZoom()" id="btnLightboxZoom" class="neo-btn bg-neoCyan text-black font-cyber font-extrabold px-2.5 sm:px-3 py-1.5 text-[11px] uppercase flex items-center gap-1.5">
-                        <i class="fa-solid fa-magnifying-glass-plus"></i> <span>2X</span>
-                    </button>
-                    <a id="btnLightboxDownload" href="#" download="bukti-transfer.png" class="neo-btn bg-neoGreen text-black font-cyber font-extrabold px-2.5 sm:px-3 py-1.5 text-[11px] uppercase flex items-center gap-1.5">
-                        <i class="fa-solid fa-download"></i> <span class="hidden sm:inline">Unduh</span>
-                    </a>
-                    <button type="button" onclick="closeProofLightbox()" class="neo-btn bg-neoPink text-white font-cyber font-extrabold px-3 py-1.5 text-xs uppercase">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-            </div>
-
-            <div class="bg-black text-white px-3 py-1.5 flex items-center justify-between text-[10px] font-mono border-b-2 border-black shrink-0">
-                <span><i class="fa-solid fa-hand-pointer text-neoYellow mr-1"></i> Ketuk gambar untuk ubah zoom (1X → 2X → 3X → 4X) atau cubit layar</span>
-                <span id="lightboxZoomLevelBadge" class="bg-neoYellow text-black px-2 py-0.5 font-extrabold">ZOOM: 1X</span>
-            </div>
-
-            <div id="lightboxScrollArea" class="flex-1 overflow-auto p-3 sm:p-4 bg-neutral-900 flex items-center justify-center min-h-[340px]">
-                <img id="lightboxImage" src="" alt="Bukti Transfer Full" onclick="cycleLightboxZoom()" class="max-h-[74vh] w-auto object-contain border-[3px] border-white shadow-[0_0_25px_rgba(0,0,0,0.7)] cursor-zoom-in transition-all duration-150 select-none" loading="eager" fetchpriority="high" decoding="async">
-            </div>
-        </div>
-    </div>
-
-    <!-- ======================================================= -->
-    <!-- BOTTOM TAB SWITCHER (5 MENU)                            -->
+    <!-- BOTTOM TAB SWITCHER (4 MENU)                            -->
     <!-- ======================================================= -->
     <div class="fixed bottom-0 left-0 right-0 z-40 bg-neoBg border-t-[3px] border-black shadow-[0_-4px_0_rgba(0,0,0,0.08)]">
         <div class="max-w-6xl mx-auto px-2 sm:px-3 py-2">
-            <div class="grid grid-cols-5 gap-1.5 sm:gap-2.5">
-                <button id="tabBtnDeposits" onclick="switchAdminTab('deposits')" class="tab-btn active neo-btn bg-white text-black font-cyber font-extrabold py-2 px-1.5 sm:px-3 text-[9.5px] sm:text-xs uppercase flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5">
-                    <i class="fa-solid fa-qrcode text-xs sm:text-sm"></i>
-                    <span class="truncate">QRIS</span>
-                    <span id="pendingDepositBadge" class="bg-neoPink text-white border border-black font-mono font-black text-[9px] px-1 py-0.2 shrink-0">0</span>
-                </button>
-
-                <button id="tabBtnChat" onclick="switchAdminTab('chat')" class="tab-btn neo-btn bg-white text-black font-cyber font-extrabold py-2 px-1.5 sm:px-3 text-[9.5px] sm:text-xs uppercase flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5">
+            <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+                <button id="tabBtnChat" onclick="switchAdminTab('chat')" class="tab-btn active neo-btn bg-white text-black font-cyber font-extrabold py-2 px-1.5 sm:px-3 text-[9.5px] sm:text-xs uppercase flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5">
                     <i class="fa-solid fa-headset text-xs sm:text-sm"></i>
                     <span class="truncate">Chat</span>
                     <span id="unreadChatBadge" class="bg-neoGreen text-black border border-black font-mono font-black text-[9px] px-1 py-0.2 shrink-0">0</span>
@@ -1214,8 +1124,6 @@
             moment.locale('id');
         }
 
-        let allDepositsData = [];
-        let currentDepositFilter = 'all';
         let selectedUserEmail = null;
         let selectedUserName = '';
         let chatPollingInterval = null;
@@ -1227,9 +1135,6 @@
         // State Produk & Voucher terakhir dibuat untuk Regenerate AI Gemini
         let lastCreatedProductData = null;
         let lastCreatedVoucherData = null;
-
-        // Zoom Lightbox State
-        let lightboxZoomScale = 1;
 
         // Voucher Expiry State (Asia/Jakarta)
         let voucherExpiryMode = 'auto';
@@ -1483,100 +1388,11 @@
         }
 
         // ============================================================
-        // LIGHTBOX MODAL PEMBESAR GAMBAR BUKTI TRANSFER (2X, 3X, 4X)
-        // ============================================================
-        function applyLightboxZoomStyles() {
-            const imgEl = document.getElementById('lightboxImage');
-            const scrollArea = document.getElementById('lightboxScrollArea');
-            const zoomBtn = document.getElementById('btnLightboxZoom');
-            const levelBadge = document.getElementById('lightboxZoomLevelBadge');
-            if (!imgEl) return;
-
-            const nextScale = lightboxZoomScale >= 4 ? 1 : lightboxZoomScale + 1;
-
-            if (lightboxZoomScale === 1) {
-                imgEl.style.width = '';
-                imgEl.style.maxWidth = '100%';
-                imgEl.style.maxHeight = '74vh';
-                imgEl.classList.remove('cursor-zoom-out');
-                imgEl.classList.add('cursor-zoom-in');
-                if (scrollArea) {
-                    scrollArea.classList.add('items-center', 'justify-center');
-                    scrollArea.classList.remove('items-start', 'justify-start');
-                }
-            } else {
-                const widthPercent = lightboxZoomScale * 100;
-                imgEl.style.maxWidth = 'none';
-                imgEl.style.maxHeight = 'none';
-                imgEl.style.width = `${widthPercent}%`;
-                imgEl.classList.remove('cursor-zoom-in');
-                imgEl.classList.add(lightboxZoomScale === 4 ? 'cursor-zoom-out' : 'cursor-zoom-in');
-                if (scrollArea) {
-                    scrollArea.classList.remove('items-center', 'justify-center');
-                    scrollArea.classList.add('items-start', 'justify-start');
-                }
-            }
-
-            if (levelBadge) levelBadge.textContent = `ZOOM: ${lightboxZoomScale}X`;
-            if (zoomBtn) {
-                zoomBtn.innerHTML = nextScale === 1
-                    ? '<i class="fa-solid fa-magnifying-glass-minus"></i> <span>Reset 1X</span>'
-                    : `<i class="fa-solid fa-magnifying-glass-plus"></i> <span>${nextScale}X</span>`;
-            }
-        }
-
-        function openProofLightbox(orderId) {
-            const dep = allDepositsData.find(d => String(d.orderId) === String(orderId));
-            const proofSrc = dep ? (dep.proofImage || dep.proofUrl || '') : '';
-            if (!proofSrc) {
-                Swal.fire({
-                    title: 'Gambar Tidak Tersedia',
-                    text: 'Bukti transfer tidak ditemukan pada transaksi ini.',
-                    icon: 'warning',
-                    customClass: { popup: 'cyber-swal' }
-                });
-                return;
-            }
-
-            const modal = document.getElementById('proofLightboxModal');
-            const imgEl = document.getElementById('lightboxImage');
-            const titleEl = document.getElementById('lightboxModalTitle');
-            const dlBtn = document.getElementById('btnLightboxDownload');
-
-            lightboxZoomScale = 1;
-            imgEl.src = proofSrc;
-            applyLightboxZoomStyles();
-
-            titleEl.textContent = `Bukti • ${dep.orderId || ''}`;
-            dlBtn.href = proofSrc;
-            dlBtn.download = `bukti-${dep.orderId || 'deposit'}.png`;
-
-            modal.classList.remove('hidden');
-        }
-
-        function cycleLightboxZoom() {
-            lightboxZoomScale = lightboxZoomScale >= 4 ? 1 : lightboxZoomScale + 1;
-            applyLightboxZoomStyles();
-        }
-
-        function closeProofLightbox() {
-            const modal = document.getElementById('proofLightboxModal');
-            const imgEl = document.getElementById('lightboxImage');
-            if (modal) modal.classList.add('hidden');
-            if (imgEl) {
-                imgEl.src = '';
-                imgEl.style.width = '';
-            }
-            lightboxZoomScale = 1;
-        }
-
-        // ============================================================
-        // NAVIGASI TAB UTAMA ADMIN (5 TAB)
+        // NAVIGASI TAB UTAMA ADMIN (4 TAB)
         // ============================================================
         function switchAdminTab(tabName) {
             closeAllNeoSelects();
             const sections = {
-                deposits: document.getElementById('sectionDeposits'),
                 chat: document.getElementById('sectionChat'),
                 notifications: document.getElementById('sectionNotifications'),
                 products: document.getElementById('sectionProducts'),
@@ -1584,7 +1400,6 @@
             };
 
             const buttons = {
-                deposits: document.getElementById('tabBtnDeposits'),
                 chat: document.getElementById('tabBtnChat'),
                 notifications: document.getElementById('tabBtnNotifications'),
                 products: document.getElementById('tabBtnProducts'),
@@ -1596,340 +1411,14 @@
                 if (buttons[key]) buttons[key].classList.toggle('active', key === tabName);
             });
 
-            if (tabName === 'deposits') loadDepositsQris();
-            else if (tabName === 'chat') loadUserList();
+            if (tabName === 'chat') loadUserList();
             else if (tabName === 'notifications') loadAdminNotifications();
             else if (tabName === 'products') loadAdminProducts();
             else if (tabName === 'vouchers') loadAdminVouchers();
         }
 
         // ============================================================
-        // BAGIAN 1: VERIFIKASI DEPOSIT QRIS V2 & KELOLA HAPUS
-        // ============================================================
-        function setDepositFilter(status) {
-            currentDepositFilter = status;
-            const filterMap = {
-                all: 'filterAll',
-                waiting_verification: 'filterWaiting',
-                pending: 'filterPending',
-                success: 'filterSuccess',
-                cancelled: 'filterCancelled'
-            };
-            Object.entries(filterMap).forEach(([key, id]) => {
-                const el = document.getElementById(id);
-                if (el) {
-                    el.classList.toggle('bg-neoYellow', key === status);
-                    el.classList.toggle('bg-white', key !== status);
-                }
-            });
-            renderDepositsGrid();
-        }
-
-        async function loadDepositsQris() {
-            const grid = document.getElementById('adminDepositsGrid');
-            try {
-                const res = await fetch('/api/admin/deposits-qrisv2');
-                if (res.status === 401 || res.status === 403) {
-                    window.location.href = '/login';
-                    return;
-                }
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Gagal memuat deposit QRIS');
-
-                allDepositsData = Array.isArray(data) ? data : (data.deposits || data.transactions || []);
-                const waitingCount = allDepositsData.filter(d => d.status === 'waiting_verification').length;
-                const badgeEl = document.getElementById('pendingDepositBadge');
-                if (badgeEl) badgeEl.textContent = waitingCount;
-
-                renderDepositsGrid();
-            } catch (err) {
-                console.error('loadDepositsQris Error:', err);
-                if (grid) {
-                    grid.innerHTML = `<div class="neo-box p-6 text-center text-xs font-mono font-bold text-red-600 col-span-full">Gagal memuat data deposit: ${escapeHtml(err.message)}</div>`;
-                }
-            }
-        }
-
-        function calculateFallbackFeeV2(baseNominal) {
-            const n = Number(baseNominal) || 0;
-            if (n <= 0) return 0;
-            if (n >= 150000) return Math.ceil((n * 95) / 10000);
-            return Math.ceil((n * 70) / 10000) + 250;
-        }
-
-        function renderDepositsGrid() {
-            const grid = document.getElementById('adminDepositsGrid');
-            if (!grid) return;
-
-            const filtered = currentDepositFilter === 'all'
-                ? allDepositsData
-                : allDepositsData.filter(d => d.status === currentDepositFilter);
-
-            if (filtered.length === 0) {
-                grid.innerHTML = `
-                    <div class="neo-box p-8 text-center col-span-full space-y-2 bg-white">
-                        <i class="fa-solid fa-inbox text-3xl text-black"></i>
-                        <p class="text-xs font-cyber font-extrabold uppercase">Tidak ada data deposit pada filter ini.</p>
-                    </div>`;
-                return;
-            }
-
-            grid.innerHTML = filtered.map(dep => {
-                const orderIdRaw = dep.orderId || '-';
-                const orderId = escapeHtml(orderIdRaw);
-                const userName = escapeHtml(dep.username || dep.userName || dep.name || 'User');
-                const userEmail = escapeHtml(dep.userEmail || dep.email || '-');
-
-                const itemDetails = dep.itemDetails || {};
-                const rawTotal = Number(dep.amount || 0);
-                const baseSaldo = Number(itemDetails.harga || dep.depositAmount || 0);
-
-                let saldoMasuk = baseSaldo > 0 ? baseSaldo : rawTotal;
-                let fee = 0;
-                let totalPay = rawTotal > 0 ? rawTotal : saldoMasuk;
-
-                if (itemDetails.fee !== undefined && itemDetails.fee !== null && !isNaN(Number(itemDetails.fee))) {
-                    fee = Number(itemDetails.fee);
-                    if (totalPay <= saldoMasuk && fee > 0) totalPay = saldoMasuk + fee;
-                } else if (dep.fee !== undefined && dep.fee !== null && !isNaN(Number(dep.fee))) {
-                    fee = Number(dep.fee);
-                    if (totalPay <= saldoMasuk && fee > 0) totalPay = saldoMasuk + fee;
-                } else if (rawTotal > saldoMasuk && saldoMasuk > 0) {
-                    fee = rawTotal - saldoMasuk;
-                    totalPay = rawTotal;
-                } else {
-                    fee = calculateFallbackFeeV2(saldoMasuk);
-                    totalPay = saldoMasuk + fee;
-                }
-
-                const status = dep.status || 'pending';
-                const proofUrl = dep.proofImage || dep.proofUrl || '';
-                const createdStr = dep.createdAt ? moment(dep.createdAt).tz('Asia/Jakarta').format('DD/MM/YYYY, HH.mm') : '-';
-
-                let statusBadge = `<span class="bg-neoYellow border-2 border-black px-2 py-0.5 text-[10px] font-mono font-black uppercase">BELUM UPLOAD</span>`;
-                if (status === 'waiting_verification') {
-                    statusBadge = `<span class="bg-neoCyan border-2 border-black px-2 py-0.5 text-[10px] font-mono font-black uppercase animate-pulse">PERLU DICEK</span>`;
-                } else if (status === 'success') {
-                    statusBadge = `<span class="bg-neoGreen border-2 border-black px-2 py-0.5 text-[10px] font-mono font-black uppercase">SUKSES</span>`;
-                } else if (status === 'cancelled') {
-                    statusBadge = `<span class="bg-neoPink text-white border-2 border-black px-2 py-0.5 text-[10px] font-mono font-black uppercase">DIBATALKAN</span>`;
-                }
-
-                const proofBlock = proofUrl
-                    ? `<div class="border-2 border-black bg-neoBg p-2">
-                            <div onclick="openProofLightbox('${orderId}')" class="overflow-hidden border-2 border-black bg-white touch-manipulation active:opacity-90">
-                                <img src="${escapeHtml(proofUrl)}" alt="Bukti Transfer ${orderId}" class="w-full h-72 sm:h-80 object-contain bg-white select-none" loading="lazy" decoding="async">
-                            </div>
-                       </div>`
-                    : `<div class="border-2 border-dashed border-black bg-neoBg p-4 text-center text-[11px] font-mono font-bold text-slate-600">
-                            User belum mengunggah bukti transfer QRIS.
-                       </div>`;
-
-                const canAct = status === 'waiting_verification' || status === 'pending';
-                const actionButtons = canAct
-                    ? `<div class="grid grid-cols-2 gap-2.5 pt-2 border-t-2 border-black">
-                            <button onclick="approveDepositQris('${orderId}')" class="neo-btn bg-neoGreen text-black font-cyber font-extrabold py-2.5 px-3 text-xs uppercase flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-check"></i> Terima &amp; Isi Saldo
-                            </button>
-                            <button onclick="cancelDepositQris('${orderId}')" class="neo-btn bg-neoPink text-white font-cyber font-extrabold py-2.5 px-3 text-xs uppercase flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-xmark"></i> Tolak / Batal
-                            </button>
-                       </div>`
-                    : `<div class="pt-2 border-t-2 border-black text-[11px] font-mono font-bold text-slate-600 flex items-center justify-between gap-2">
-                            <span>Status Final: ${escapeHtml(status.toUpperCase())}</span>
-                            <div class="flex items-center gap-2">
-                                <span>${createdStr}</span>
-                                <button type="button" onclick="deleteDepositQris('${orderId}')" title="Hapus Riwayat Deposit" class="bg-neoPink text-white border-2 border-black px-2 py-0.5 text-[10px] font-cyber font-extrabold uppercase shadow-[2px_2px_0px_#000] active:translate-x-[1px] active:translate-y-[1px]">
-                                    <i class="fa-solid fa-trash"></i>
-                                </button>
-                            </div>
-                       </div>`;
-
-                return `
-                    <div class="neo-box bg-white p-4 space-y-3 flex flex-col justify-between">
-                        <div class="space-y-3">
-                            <div class="flex items-start justify-between gap-2 border-b-2 border-black pb-2.5">
-                                <div class="min-w-0">
-                                    <div class="font-mono font-black text-xs text-black truncate">${orderId}</div>
-                                    <div class="text-xs font-extrabold text-black mt-0.5 truncate">${userName}</div>
-                                    <div class="text-[11px] font-mono text-slate-700 truncate">${userEmail}</div>
-                                </div>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    ${statusBadge}
-                                    ${canAct ? `<button type="button" onclick="deleteDepositQris('${orderId}')" title="Hapus Data Deposit" class="bg-neoPink text-white border-2 border-black px-2 py-0.5 text-[10px] font-cyber font-extrabold uppercase shadow-[2px_2px_0px_#000]"><i class="fa-solid fa-trash"></i></button>` : ''}
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-3 gap-2 bg-neoBg border-2 border-black p-2.5 text-center">
-                                <div>
-                                    <div class="text-[10px] font-mono font-bold text-slate-600">SALDO MASUK</div>
-                                    <div class="text-xs font-mono font-black text-black">${formatRupiah(saldoMasuk)}</div>
-                                </div>
-                                <div>
-                                    <div class="text-[10px] font-mono font-bold text-slate-600">BIAYA ADMIN</div>
-                                    <div class="text-xs font-mono font-black text-amber-700">${formatRupiah(fee)}</div>
-                                </div>
-                                <div>
-                                    <div class="text-[10px] font-mono font-bold text-slate-600">TOTAL BAYAR</div>
-                                    <div class="text-xs font-mono font-black text-emerald-700">${formatRupiah(totalPay)}</div>
-                                </div>
-                            </div>
-
-                            ${proofBlock}
-                        </div>
-
-                        ${actionButtons}
-                    </div>`;
-            }).join('');
-        }
-
-        async function deleteDepositQris(orderId) {
-            const confirmRes = await Swal.fire({
-                title: 'Hapus Riwayat Deposit?',
-                text: `Transaksi ${orderId} akan dihapus permanen dari daftar deposit QRIS.`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: 'Ya, Hapus',
-                cancelButtonText: 'Batal',
-                customClass: { popup: 'cyber-swal' }
-            });
-            if (!confirmRes.isConfirmed) return;
-
-            try {
-                const res = await fetch(`/api/admin/deposits-qrisv2/${encodeURIComponent(orderId)}`, { method: 'DELETE' });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Gagal menghapus data deposit');
-
-                Swal.fire({
-                    title: 'Terhapus!',
-                    text: data.message || 'Riwayat deposit berhasil dihapus.',
-                    icon: 'success',
-                    timer: 1500,
-                    showConfirmButton: false,
-                    customClass: { popup: 'cyber-swal' }
-                });
-                loadDepositsQris();
-            } catch (err) {
-                Swal.fire({ title: 'Error', text: err.message, icon: 'error', customClass: { popup: 'cyber-swal' } });
-            }
-        }
-
-        async function bulkDeleteDepositsPrompt() {
-            const cancelledCount = allDepositsData.filter(d => d.status === 'cancelled').length;
-            const pendingCount = allDepositsData.filter(d => d.status === 'pending').length;
-            const successCount = allDepositsData.filter(d => d.status === 'success').length;
-
-            const { value: selectedScope } = await Swal.fire({
-                title: 'Kelola Hapus Riwayat QRIS',
-                input: 'select',
-                inputOptions: {
-                    cancelled: `Hapus Semua Dibatalkan (${cancelledCount} data)`,
-                    pending: `Hapus Semua Belum Upload (${pendingCount} data)`,
-                    success: `Hapus Semua Riwayat Sukses (${successCount} data)`,
-                    all: `Hapus Seluruh Riwayat QRIS (${allDepositsData.length} data)`
-                },
-                inputPlaceholder: '-- Pilih Kategori yang Akan Dihapus --',
-                showCancelButton: true,
-                confirmButtonText: 'Hapus Terpilih',
-                cancelButtonText: 'Batal',
-                customClass: { popup: 'cyber-swal' }
-            });
-
-            if (!selectedScope) return;
-
-            try {
-                const res = await fetch(`/api/admin/deposits-qrisv2/bulk-delete`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status: selectedScope })
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Gagal membersihkan riwayat deposit');
-
-                Swal.fire({
-                    title: 'Berhasil Dibersihkan!',
-                    text: data.message || 'Riwayat deposit terpilih berhasil dihapus.',
-                    icon: 'success',
-                    timer: 1800,
-                    showConfirmButton: false,
-                    customClass: { popup: 'cyber-swal' }
-                });
-                loadDepositsQris();
-            } catch (err) {
-                Swal.fire({ title: 'Error', text: err.message, icon: 'error', customClass: { popup: 'cyber-swal' } });
-            }
-        }
-
-        async function approveDepositQris(orderId) {
-            const confirmRes = await Swal.fire({
-                title: 'Konfirmasi Deposit?',
-                text: `Setujui deposit ${orderId} dan tambahkan saldo ke akun user?`,
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonText: 'Ya, Terima',
-                cancelButtonText: 'Batal',
-                customClass: { popup: 'cyber-swal' }
-            });
-            if (!confirmRes.isConfirmed) return;
-
-            try {
-                const res = await fetch(`/api/admin/deposits-qrisv2/${encodeURIComponent(orderId)}/approve`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Gagal menyetujui deposit');
-
-                Swal.fire({
-                    title: 'Berhasil!',
-                    text: data.message || 'Deposit berhasil dikonfirmasi.',
-                    icon: 'success',
-                    timer: 1800,
-                    showConfirmButton: false,
-                    customClass: { popup: 'cyber-swal' }
-                });
-                loadDepositsQris();
-            } catch (err) {
-                Swal.fire({ title: 'Error', text: err.message, icon: 'error', customClass: { popup: 'cyber-swal' } });
-            }
-        }
-
-        async function cancelDepositQris(orderId) {
-            const confirmRes = await Swal.fire({
-                title: 'Batalkan Deposit?',
-                text: `Tolak dan batalkan transaksi deposit ${orderId}?`,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: 'Ya, Batalkan',
-                cancelButtonText: 'Kembali',
-                customClass: { popup: 'cyber-swal' }
-            });
-            if (!confirmRes.isConfirmed) return;
-
-            try {
-                const res = await fetch(`/api/admin/deposits-qrisv2/${encodeURIComponent(orderId)}/cancel`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' }
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Gagal membatalkan deposit');
-
-                Swal.fire({
-                    title: 'Dibatalkan',
-                    text: data.message || 'Deposit telah dibatalkan.',
-                    icon: 'info',
-                    timer: 1800,
-                    showConfirmButton: false,
-                    customClass: { popup: 'cyber-swal' }
-                });
-                loadDepositsQris();
-            } catch (err) {
-                Swal.fire({ title: 'Error', text: err.message, icon: 'error', customClass: { popup: 'cyber-swal' } });
-            }
-        }
-
-        // ============================================================
-        // BAGIAN 2: PANEL LIVE CHAT PENGGUNA
+        // BAGIAN 1: PANEL LIVE CHAT PENGGUNA
         // ============================================================
         function scrollUserCarousel(dir) {
             const container = document.getElementById('adminUserList');
@@ -2062,7 +1551,7 @@
         }
 
         // ============================================================
-        // BAGIAN 3: PUSAT NOTIFIKASI & BROADCAST
+        // BAGIAN 2: PUSAT NOTIFIKASI & BROADCAST
         // ============================================================
         function switchNotifSubTab(sub) {
             closeAllNeoSelects();
@@ -2384,7 +1873,7 @@
         }
 
         // ============================================================
-        // BAGIAN 4: GENERATOR & KELOLA PRODUK + HASIL AI GEMINI
+        // BAGIAN 3: GENERATOR & KELOLA PRODUK + HASIL AI GEMINI
         // ============================================================
         function switchProductSubTab(sub) {
             closeAllNeoSelects();
@@ -2778,7 +2267,7 @@
         }
 
         // ============================================================
-        // BAGIAN 5: GENERATOR & KELOLA VOUCHER + HASIL AI GEMINI
+        // BAGIAN 4: GENERATOR & KELOLA VOUCHER + HASIL AI GEMINI
         // ============================================================
         function generateRandomVoucherCode() {
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -3111,22 +2600,16 @@
                 if (chevron) chevron.classList.remove('rotate-180');
             }
 
-            const lightbox = document.getElementById('proofLightboxModal');
-            if (lightbox && e.target === lightbox) {
-                closeProofLightbox();
-            }
         });
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 closeAllNeoSelects();
-                closeProofLightbox();
             }
         });
 
         document.addEventListener('DOMContentLoaded', () => {
             initVoucherExpirySelectors();
-            loadDepositsQris();
             loadUserList();
             loadAdminNotifications();
             loadAdminProducts();

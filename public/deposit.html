@@ -10,7 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#FFDF4F">
     <title>Deposit Saldo - ArulzXD Store</title>
-    <meta name="description" content="Isi ulang saldo akun ArulzXD Store menggunakan QRIS Otomatis & QRIS v2.">
+    <meta name="description" content="Isi ulang saldo ArulzXD Store dengan QRIS otomatis, aman, dan terverifikasi secara online.">
     <link rel="icon" href="https://cdn.larasxd.my.id/files/1wh5do.png" type="image/png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -96,20 +96,6 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-        /* Dropzone Upload Bukti Neo-Brutalisme */
-        .upload-dropzone {
-            border: 2.5px dashed #000000;
-            border-radius: 0px;
-            background-color: #FAF9F2;
-            transition: all 0.16s ease;
-        }
-        .upload-dropzone:hover, .upload-dropzone.drag-over {
-            border-style: solid;
-            background-color: #FFFBEB;
-            box-shadow: 4px 4px 0px #000000;
-            transform: translate(-1px, -1px);
-        }
-
         /* =========================================================
            ANIMASI GPU ULTRA-HALUS (60FPS, ANTI-PECAH)
            ========================================================= */
@@ -145,13 +131,6 @@
             transform-origin: center;
         }
 
-        @keyframes arrowUploadBounce {
-            0%, 100% { transform: translate3d(0, 2px, 0); }
-            50% { transform: translate3d(0, -5px, 0); }
-        }
-        .anim-arrow-up {
-            animation: arrowUploadBounce 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-        }
 
         @keyframes softHalo {
             0% { transform: scale(0.88) translateZ(0); opacity: 0.75; }
@@ -380,7 +359,7 @@
             <div class="flex items-center gap-2">
                 <span class="bg-white border-2 border-black px-2.5 py-1 rounded-none text-[11px] font-extrabold shadow-[2px_2px_0px_#000] flex items-center gap-1.5 uppercase font-cyber">
                     <span class="w-2.5 h-2.5 bg-neoGreen border border-black animate-pulse"></span>
-                    <span>QRIS READY</span>
+                    <span>QRIS OTOMATIS AKTIF</span>
                 </span>
             </div>
         </div>
@@ -419,7 +398,7 @@
                 <div class="flex items-center justify-between gap-2 mb-3">
                     <div class="flex items-center gap-2">
                         <span id="tutorialModeBadge" class="bg-black text-neoYellow font-cyber font-extrabold text-[11px] px-2.5 py-1 uppercase tracking-wider">
-                            PANDUAN QRIS V2
+                            PANDUAN PEMBAYARAN QRIS
                         </span>
                         <span class="text-[11px] font-extrabold text-black/80 flex items-center gap-1">
                             <i class="fa-solid fa-hand-pointer"></i> Geser
@@ -450,7 +429,7 @@
                                 <span id="tutorialStepTag" class="bg-neoCyan border-2 border-black text-black font-cyber font-black text-[10px] px-2 py-0.5 uppercase">LANGKAH 1/4</span>
                             </div>
                             <h2 id="tutorialStepTitle" class="font-cyber font-extrabold text-base sm:text-lg text-black leading-snug">
-                                Pilih Nominal &amp; Buat QRIS V2
+                                Pilih Nominal &amp; Buat Invoice QRIS
                             </h2>
                             <p id="tutorialStepDesc" class="text-xs sm:text-sm font-bold text-slate-700 leading-relaxed">
                                 Tentukan nominal saldo, isi nomor WhatsApp aktif, lalu tekan tombol Lanjutkan Pembayaran.
@@ -481,58 +460,26 @@
                 </div>
 
                 <div class="p-5 space-y-6">
-                    <!-- STEP 1: PILIH GATEWAY QRIS (QRIS V1 DI ATAS, DEFAULT SELECTED TETAP QRIS V2) -->
+                    <!-- METODE PEMBAYARAN TUNGGAL: QRIS -->
                     <div>
                         <div class="flex items-center justify-between mb-3">
                             <label class="text-xs font-black uppercase tracking-wider flex items-center gap-2">
                                 <span class="w-6 h-6 bg-neoYellow border-2 border-black inline-flex items-center justify-center text-xs font-black shadow-[2px_2px_0px_#000]">1</span>
-                                PILIH GATEWAY QRIS
+                                METODE PEMBAYARAN
                             </label>
-                            <span class="text-[10px] font-extrabold bg-black text-neoYellow px-2.5 py-0.5 uppercase">2 PILIHAN</span>
+                            <span class="text-[10px] font-extrabold bg-black text-neoYellow px-2.5 py-0.5 uppercase">METODE UTAMA</span>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                            <!-- QRIS V1 (DI ATAS / PERTAMA) -->
-                            <button type="button" id="btnMethodQrisV1" onclick="selectQrisMethod('v1')" class="method-btn neo-btn-rect bg-white text-black p-4 text-left flex items-center justify-between">
-                                <div>
-                                    <div class="text-xs font-black font-cyber uppercase flex flex-wrap items-center gap-1.5">
-                                        <span>QRIS V1</span>
-                                        <span class="bg-neoYellow border-2 border-black text-black text-[10px] font-black px-2 py-0.5 shadow-[1px_1px_0px_#000]">⚡ INSTAN</span>
-                                        <span class="bg-neoPurple border-2 border-black text-black text-[10px] font-black px-2 py-0.5 shadow-[1px_1px_0px_#000]">AUTO CEK</span>
-                                    </div>
-                                    <p class="text-[11px] font-bold text-slate-800 mt-1.5">0.7%+290 (&lt;150rb) • 0.95% (≥150rb)</p>
+                        <div class="neo-btn-rect active bg-white text-black p-4 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-black font-cyber uppercase flex items-center gap-2 flex-wrap">
+                                    <span>QRIS</span>
+                                    <span class="bg-neoGreen border-2 border-black text-black text-[10px] font-black px-2 py-0.5">PEMBAYARAN OTOMATIS</span>
                                 </div>
-                                <div class="w-11 h-11 bg-neoYellow border-2 border-black flex items-center justify-center shrink-0 ml-2 shadow-[2px_2px_0px_#000]">
-                                    <i class="fa-solid fa-bolt text-xl"></i>
-                                </div>
-                            </button>
-
-                            <!-- QRIS V2 (DEFAULT ACTIVE / SELECTED) -->
-                            <button type="button" id="btnMethodQrisV2" onclick="selectQrisMethod('v2')" class="method-btn active neo-btn-rect bg-white text-black p-4 text-left flex items-center justify-between">
-                                <div>
-                                    <div class="text-xs font-black font-cyber uppercase flex flex-wrap items-center gap-1.5">
-                                        <span>QRIS V2</span>
-                                        <span class="bg-neoGreen border-2 border-black text-black text-[10px] font-black px-2 py-0.5 shadow-[1px_1px_0px_#000]">0.7%+250 / 0.95%</span>
-                                        <span class="bg-neoYellow border-2 border-black text-black text-[10px] font-black px-2 py-0.5 shadow-[1px_1px_0px_#000]">UPLOAD BUKTI</span>
-                                    </div>
-                                    <p class="text-[11px] font-bold text-slate-800 mt-1.5">QR otomatis terisi nominal + verifikasi bukti</p>
-                                </div>
-                                <div class="w-11 h-11 bg-white border-2 border-black flex items-center justify-center shrink-0 ml-2 shadow-[2px_2px_0px_#000]">
-                                    <i class="fa-solid fa-qrcode text-xl"></i>
-                                </div>
-                            </button>
-                            <!-- QRIS V3 (OTOMATIS ARULZXD PAY) -->
-                            <button type="button" id="btnMethodQrisV3" onclick="selectQrisMethod('v3')" class="method-btn neo-btn-rect bg-white text-black p-4 text-left flex items-center justify-between">
-                                <div>
-                                    <div class="text-xs font-black font-cyber uppercase flex flex-wrap items-center gap-1.5">
-                                        <span>QRIS V3</span>
-                                        <span class="bg-neoPurple border-2 border-black text-black text-[10px] font-black px-2 py-0.5 shadow-[1px_1px_0px_#000]">AUTO CEK</span>
-                                    </div>
-                                    <p class="text-[11px] font-bold text-slate-800 mt-1.5">ArulzXD Pay • tanpa upload bukti</p>
-                                </div>
-                                <div class="w-11 h-11 bg-neoPurple border-2 border-black flex items-center justify-center shrink-0 ml-2 shadow-[2px_2px_0px_#000]">
-                                    <i class="fa-solid fa-wand-magic-sparkles text-xl"></i>
-                                </div>
-                            </button>
+                                <p class="text-[11px] font-bold text-slate-700 mt-1.5">Satu metode pembayaran resmi. Status transaksi diverifikasi otomatis dan saldo masuk setelah pembayaran berhasil.</p>
+                            </div>
+                            <div class="w-12 h-12 bg-neoCyan border-2 border-black flex items-center justify-center shrink-0 shadow-[2px_2px_0px_#000]">
+                                <i class="fa-solid fa-qrcode text-xl"></i>
+                            </div>
                         </div>
                     </div>
 
@@ -579,11 +526,11 @@
                     <div class="pt-4 border-t-[2.5px] border-dashed border-black/25">
                         <label for="depositAmountInput" class="block text-xs font-black uppercase tracking-wider mb-2 flex items-center gap-2">
                             <span class="w-6 h-6 bg-neoGreen border-2 border-black inline-flex items-center justify-center text-xs font-black shadow-[2px_2px_0px_#000]">3</span>
-                            ATAU KETIK NOMINAL CUSTOM (RP)
+                            MASUKKAN NOMINAL DEPOSIT (RP)
                         </label>
                         <div class="relative">
                             <span class="absolute left-4 top-1/2 -translate-y-1/2 font-cyber font-extrabold text-lg text-black">Rp</span>
-                            <input type="number" id="depositAmountInput" value="5000" min="1000" step="500" placeholder="Masukkan nominal deposit..."
+                            <input type="number" id="depositAmountInput" value="5000" min="1000" max="10000000" step="1" placeholder="Masukkan nominal deposit..."
                                 oninput="onManualAmountInput(this.value)"
                                 class="w-full pl-12 pr-4 py-3.5 bg-neoBg border-[3px] border-black rounded-none font-cyber font-extrabold text-xl text-black focus:outline-none focus:bg-white shadow-[4px_4px_0px_#000]">
                         </div>
@@ -600,7 +547,7 @@
                             <input type="tel" id="depositPhoneInput" placeholder="Contoh: 081234567890"
                                 class="w-full pl-11 pr-4 py-3.5 bg-neoBg border-[3px] border-black rounded-none font-bold text-sm text-black focus:outline-none focus:bg-white shadow-[4px_4px_0px_#000]">
                         </div>
-                        <p class="text-[11px] font-bold text-slate-600 mt-1.5">Digunakan untuk identifikasi transaksi dan bukti riwayat deposit Anda.</p>
+                        <p class="text-[11px] font-bold text-slate-600 mt-1.5">Digunakan untuk identifikasi transaksi dan pembaruan riwayat deposit Anda.</p>
                     </div>
 
                     <!-- KOTAK SUBTOTAL LENGKAP -->
@@ -609,33 +556,33 @@
                             <span class="font-cyber font-extrabold text-xs uppercase tracking-wider text-neoYellow flex items-center gap-1.5">
                                 <i class="fa-solid fa-receipt"></i> RINCIAN SUBTOTAL DEPOSIT
                             </span>
-                            <span id="subtotalGatewayTag" class="bg-neoCyan text-black font-cyber font-extrabold text-[10px] px-2 py-0.5 uppercase">QRIS V2</span>
+                            <span id="subtotalGatewayTag" class="bg-neoCyan text-black font-cyber font-extrabold text-[10px] px-2 py-0.5 uppercase">QRIS</span>
                         </div>
 
                         <div class="p-4 space-y-2.5 text-xs sm:text-sm">
                             <div class="flex items-center justify-between">
                                 <span class="font-bold text-slate-700">Metode Pembayaran</span>
-                                <span id="subtotalMethodName" class="font-cyber font-extrabold text-black">QRIS V2</span>
+                                <span id="subtotalMethodName" class="font-cyber font-extrabold text-black">QRIS</span>
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="font-bold text-slate-700">Nominal Saldo Diterima</span>
                                 <span id="subtotalBaseAmount" class="font-cyber font-extrabold text-black">Rp 5.000</span>
                             </div>
                             <div class="flex items-center justify-between">
-                                <span class="font-bold text-slate-700">Tambahan Layanan</span>
+                                <span class="font-bold text-slate-700">Biaya Layanan</span>
                                 <div class="flex items-center gap-1.5">
-                                    <span id="subtotalRateHighlight" class="bg-neoGreen border-2 border-black text-black font-cyber font-black text-[10px] px-2 py-0.5 shadow-[1px_1px_0px_#000]">+0.7% + Rp 250</span>
-                                    <span id="subtotalExtraAmount" class="font-cyber font-extrabold text-black">Rp 285</span>
+                                    <span id="subtotalRateHighlight" class="bg-neoGreen border-2 border-black text-black font-cyber font-black text-[10px] px-2 py-0.5 shadow-[1px_1px_0px_#000]">DITANGGUNG MERCHANT</span>
+                                    <span id="subtotalExtraAmount" class="font-cyber font-extrabold text-black">Rp 0</span>
                                 </div>
                             </div>
 
                             <div class="pt-3 mt-1 border-t-[2.5px] border-dashed border-black flex items-center justify-between">
                                 <div>
                                     <span class="font-cyber font-black text-xs sm:text-sm uppercase text-black block">TOTAL PEMBAYARAN</span>
-                                    <span class="text-[10px] font-bold text-slate-600">Nominal akhir yang ditransfer</span>
+                                    <span class="text-[10px] font-bold text-slate-600">Nominal yang dibayarkan</span>
                                 </div>
                                 <span id="subtotalGrandTotal" class="bg-neoYellow border-[2.5px] border-black px-3.5 py-1.5 font-cyber font-black text-lg sm:text-xl text-black shadow-[3px_3px_0px_#000]">
-                                    Rp 5.285
+                                    Rp 5.000
                                 </span>
                             </div>
                         </div>
@@ -645,7 +592,7 @@
                     <button type="button" id="btnSubmitDeposit" onclick="processDeposit()"
                         class="w-full neo-btn-rect bg-neoGreen text-black font-cyber font-extrabold text-base py-4 flex items-center justify-center gap-2.5 uppercase tracking-wide">
                         <i class="fa-solid fa-qrcode text-lg"></i>
-                        <span id="btnSubmitLabel">LANJUTKAN PEMBAYARAN QRIS V2</span>
+                        <span id="btnSubmitLabel">LANJUTKAN PEMBAYARAN QRIS</span>
                     </button>
                 </div>
             </section>
@@ -833,7 +780,7 @@
                     <span class="w-3 h-3 bg-neoPink border-2 border-black"></span>
                     <span class="w-3 h-3 bg-neoCyan border-2 border-black"></span>
                     <span id="modalTitleVersion" class="font-cyber font-black text-xs uppercase tracking-wider ml-1 text-black">
-                        INVOICE // QRIS V2
+                        INVOICE PEMBAYARAN QRIS
                     </span>
                 </div>
                 <button type="button" onclick="closeQrisModal()" class="w-7 h-7 bg-white border-2 border-black flex items-center justify-center font-black text-xs shadow-[2px_2px_0px_#000]">
@@ -849,7 +796,7 @@
                     </div>
                     <div class="text-right">
                         <p class="text-[10px] font-extrabold text-slate-500 uppercase">SISA WAKTU</p>
-                        <p id="modalCountdown" class="font-cyber font-black text-sm text-neoPink">30:00</p>
+                        <p id="modalCountdown" class="font-cyber font-black text-sm text-neoPink">15:00</p>
                     </div>
                 </div>
 
@@ -859,7 +806,7 @@
                             <span class="bg-neoYellow text-black font-cyber font-black text-[11px] px-2 py-0.5 border border-black tracking-wider">QRIS</span>
                             <span id="modalMerchantName" class="text-[11px] font-cyber font-black tracking-wide uppercase text-white">IDZHARUL STORE</span>
                         </div>
-                        <span id="modalCardBadge" class="text-[10px] font-mono font-extrabold bg-neoCyan text-black px-2 py-0.5 border border-black">QRIS V2</span>
+                        <span id="modalCardBadge" class="text-[10px] font-mono font-extrabold bg-neoCyan text-black px-2 py-0.5 border border-black">QRIS</span>
                     </div>
 
                     <div class="p-4 flex flex-col items-center justify-center bg-white">
@@ -888,73 +835,12 @@
                     <i class="fa-solid fa-download"></i> SIMPAN GAMBAR QRIS
                 </button>
 
-                <!-- SECTION UPLOAD BUKTI QRIS V2 -->
-                <div id="v2ProofUploadSection" class="bg-neoYellow/35 border-[2.5px] border-black p-3.5 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <label class="text-xs font-black uppercase flex items-center gap-1.5">
-                            <i class="fa-solid fa-receipt"></i> BUKTI TRANSFER PEMBAYARAN
-                        </label>
-                        <span id="proofUploadStatusBadge" class="text-[10px] font-extrabold bg-white border border-black px-2 py-0.5">WAJIB</span>
-                    </div>
-
-                    <!-- 1. FORM DROPZONE PILIH FILE -->
-                    <div id="v2UploadFormContainer" class="space-y-3">
-                        <input type="file" id="paymentProofInput" accept="image/*" onchange="previewProofImage(this)" class="hidden">
-
-                        <div id="proofDropzoneArea"
-                            onclick="document.getElementById('paymentProofInput').click()"
-                            ondragover="handleProofDragOver(event)"
-                            ondragleave="handleProofDragLeave(event)"
-                            ondrop="handleProofDrop(event)"
-                            class="upload-dropzone p-5 text-center cursor-pointer flex flex-col items-center justify-center select-none">
-
-                            <div id="dropzoneDefaultPrompt" class="flex flex-col items-center">
-                                <div class="w-12 h-12 bg-neoYellow border-2 border-black shadow-[2px_2px_0px_#000] flex items-center justify-center mb-2.5 text-black">
-                                    <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
-                                </div>
-                                <p class="text-sm font-extrabold text-black leading-snug">Pilih File bukti transfer</p>
-                                <p class="text-[11px] font-semibold text-slate-600 mt-0.5">atau seret &amp; lepas file ke sini</p>
-                            </div>
-
-                            <div id="proofPreviewWrapper" class="hidden w-full space-y-2">
-                                <img id="proofPreviewImg" src="" alt="Preview Bukti" class="max-h-40 mx-auto border-2 border-black object-contain bg-white shadow-[3px_3px_0px_#000]" loading="eager" fetchpriority="high" decoding="async">
-                                <div class="flex items-center justify-center gap-2 pt-1">
-                                    <span id="proofFileNameLabel" class="text-[11px] font-mono font-bold text-black truncate max-w-[190px] bg-white border border-black px-2 py-0.5">bukti.jpg</span>
-                                    <span class="text-[10px] font-extrabold bg-neoYellow border border-black px-2 py-0.5">Ganti Foto</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <button type="button" id="btnSubmitProof" onclick="submitPaymentProof()"
-                            class="w-full neo-btn-rect bg-neoGreen text-black font-cyber font-extrabold text-xs py-3 flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-paper-plane"></i> KIRIM BUKTI PEMBAYARAN KE ADMIN
-                        </button>
-                    </div>
-
-                    <!-- 2. TAMPILAN LOADING MENUNGGU KONFIRMASI ADMIN SETELAH DIKIRIM -->
-                    <div id="v2WaitingAdminContainer" class="hidden bg-white border-[2.5px] border-black p-4 text-center space-y-2.5 shadow-[3px_3px_0px_#000]">
-                        <div class="w-12 h-12 mx-auto bg-neoCyan border-[2.5px] border-black flex items-center justify-center shadow-[3px_3px_0px_#000]">
-                            <i class="fa-solid fa-arrows-rotate fa-spin text-xl text-black"></i>
-                        </div>
-                        <div class="space-y-1">
-                            <span class="inline-block bg-neoYellow border border-black text-[10px] font-cyber font-black px-2.5 py-0.5 uppercase">
-                                SEDANG DIVERIFIKASI
-                            </span>
-                            <h4 class="font-cyber font-black text-sm text-black uppercase">
-                                MENUNGGU KONFIRMASI ADMIN
-                            </h4>
-                            <p class="text-[11px] font-bold text-slate-700 leading-relaxed">
-                                Bukti transfer Anda telah berhasil dikirim! Admin sedang mengecek mutasi pembayaran Anda. Saldo akan masuk otomatis setelah dikonfirmasi (estimasi 1–5 menit).
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- STATUS AUTO CEK QRIS V1 -->
-                <div id="v1AutoCheckSection" class="hidden bg-neoCyan/30 border-[2.5px] border-black p-3 text-center">
+                <!-- VERIFIKASI PEMBAYARAN OTOMATIS -->
+                <div id="autoPaymentStatusSection" class="bg-neoCyan/30 border-[2.5px] border-black p-3 text-center space-y-1.5">
                     <p class="text-xs font-extrabold text-black flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-spinner fa-spin"></i> Sistem mengecek pembayaran secara otomatis...
+                        <i class="fa-solid fa-shield-halved"></i> VERIFIKASI PEMBAYARAN OTOMATIS
                     </p>
+                    <p class="text-[11px] font-bold text-slate-700">Tidak perlu mengunggah bukti pembayaran. Sistem akan memperbarui status invoice dan menambahkan saldo setelah pembayaran terkonfirmasi.</p>
                 </div>
 
                 <!-- TOMBOL CEK STATUS PEMBAYARAN -->
@@ -1022,7 +908,6 @@
     </nav>
 
     <script>
-        let selectedQrisMethod = 'v2';
         let activeDepositOrder = null;
         let depositCountdownInterval = null;
         let depositPollingInterval = null;
@@ -1120,83 +1005,10 @@
         }
 
         const TUTORIAL_DATA = {
-            v2: [
+            qris: [
                 {
-                    title: 'Pilih Nominal & Buat QRIS V2',
-                    desc: 'Tentukan nominal saldo, isi nomor WhatsApp aktif, lalu tekan tombol Lanjutkan Pembayaran.',
-                    renderAnim: () => `
-                        <div class="relative w-16 h-16 bg-white border-[2.5px] border-black flex items-center justify-center shadow-[3px_3px_0px_#000]">
-                            <svg class="w-11 h-11" viewBox="0 0 44 44" fill="none" shape-rendering="crispEdges">
-                                <rect x="4" y="4" width="14" height="14" stroke="#000" stroke-width="3" fill="#FFDF4F"/>
-                                <rect x="9" y="9" width="4" height="4" fill="#000"/>
-                                <rect x="26" y="4" width="14" height="14" stroke="#000" stroke-width="3" fill="#1AE5FF"/>
-                                <rect x="31" y="9" width="4" height="4" fill="#000"/>
-                                <rect x="4" y="26" width="14" height="14" stroke="#000" stroke-width="3" fill="#2CE875"/>
-                                <rect x="9" y="31" width="4" height="4" fill="#000"/>
-                                <rect x="25" y="25" width="5" height="5" fill="#000"/>
-                                <rect x="34" y="25" width="6" height="5" fill="#000"/>
-                                <rect x="25" y="34" width="6" height="6" fill="#000"/>
-                                <rect x="34" y="34" width="6" height="6" fill="#000"/>
-                            </svg>
-                            <div class="gpu-layer anim-laser-sweep absolute top-2 left-1 right-1 h-1 bg-neoPink border-y border-black"></div>
-                        </div>
-                    `
-                },
-                {
-                    title: 'Scan & Transfer Sesuai QR',
-                    desc: 'Scan QRIS IDZHARUL STORE via e-Wallet atau M-Banking. Nominal bayar otomatis terisi.',
-                    renderAnim: () => `
-                        <div class="gpu-layer anim-smooth-float relative flex items-center justify-center">
-                            <svg class="w-16 h-16" viewBox="0 0 64 64" fill="none">
-                                <rect x="17" y="7" width="32" height="52" fill="#000"/>
-                                <rect x="14" y="4" width="32" height="52" fill="#1AE5FF" stroke="#000" stroke-width="3"/>
-                                <rect x="24" y="9" width="12" height="3" fill="#000"/>
-                                <rect x="19" y="16" width="22" height="24" fill="#FFFFFF" stroke="#000" stroke-width="2.5"/>
-                                <path d="M25 28L29 32L36 24" stroke="#000" stroke-width="3.2" stroke-linecap="square"/>
-                                <rect x="21" y="45" width="18" height="6" fill="#FFDF4F" stroke="#000" stroke-width="2"/>
-                            </svg>
-                        </div>
-                    `
-                },
-                {
-                    title: 'Upload Screenshot Bukti',
-                    desc: 'Unggah bukti transfer berhasil di invoice QRIS V2 lalu kirim ke Admin untuk verifikasi.',
-                    renderAnim: () => `
-                        <div class="gpu-layer anim-smooth-float relative flex items-center justify-center">
-                            <svg class="w-16 h-16" viewBox="0 0 64 64" fill="none">
-                                <rect x="13" y="13" width="42" height="42" fill="#000"/>
-                                <rect x="10" y="10" width="42" height="42" fill="#FFDF4F" stroke="#000" stroke-width="3"/>
-                                <path d="M18 42H44" stroke="#000" stroke-width="3.5" stroke-linecap="square"/>
-                                <g class="gpu-layer anim-arrow-up">
-                                    <path d="M31 35V19M31 19L23 27M31 19L39 27" stroke="#000" stroke-width="3.5" stroke-linecap="square"/>
-                                </g>
-                            </svg>
-                        </div>
-                    `
-                },
-                {
-                    title: 'Verifikasi Admin & Saldo Masuk',
-                    desc: 'Setelah dikonfirmasi Admin, saldo otomatis masuk ke akun Arulz Store Anda!',
-                    renderAnim: () => `
-                        <div class="relative flex items-center justify-center">
-                            <span class="gpu-layer anim-soft-halo absolute w-14 h-14 bg-neoGreen border-2 border-black"></span>
-                            <div class="gpu-layer anim-wallet-hop relative">
-                                <svg class="w-16 h-16" viewBox="0 0 64 64" fill="none">
-                                    <rect x="12" y="16" width="44" height="36" fill="#000"/>
-                                    <rect x="9" y="13" width="44" height="36" fill="#2CE875" stroke="#000" stroke-width="3"/>
-                                    <rect x="37" y="25" width="16" height="12" fill="#FFDF4F" stroke="#000" stroke-width="2.5"/>
-                                    <circle cx="43" cy="31" r="2.2" fill="#000"/>
-                                    <path d="M17 24H27M22 19V29" stroke="#000" stroke-width="3" stroke-linecap="square"/>
-                                </svg>
-                            </div>
-                        </div>
-                    `
-                }
-            ],
-            v1: [
-                {
-                    title: 'Pilih Metode QRIS V1',
-                    desc: 'Pilih gateway QRIS V1, isi nominal deposit & nomor WhatsApp aktif Anda.',
+                    title: 'Tentukan Nominal Deposit',
+                    desc: 'Tentukan nominal saldo yang ingin ditambahkan, lalu lanjutkan untuk membuat invoice QRIS.',
                     renderAnim: () => `
                         <div class="gpu-layer anim-smooth-float flex items-center justify-center">
                             <svg class="w-16 h-16" viewBox="0 0 64 64" fill="none">
@@ -1227,8 +1039,8 @@
                     `
                 },
                 {
-                    title: 'Cek Otomatis (Tanpa Upload)',
-                    desc: 'Tidak perlu upload bukti! Sistem gateway mendeteksi pembayaran Anda secara real-time.',
+                    title: 'Pembayaran Diverifikasi Otomatis',
+                    desc: 'Pembayaran diverifikasi otomatis oleh sistem. Saldo akan ditambahkan setelah invoice dinyatakan berhasil.',
                     renderAnim: () => `
                         <div class="w-16 h-16 bg-neoCyan border-[2.5px] border-black flex items-center justify-center shadow-[3px_3px_0px_#000]">
                             <svg class="w-11 h-11 gpu-layer anim-smooth-spin" viewBox="0 0 44 44" fill="none">
@@ -1242,71 +1054,7 @@
                 },
                 {
                     title: 'Lunas & Saldo Langsung Masuk',
-                    desc: 'Begitu terdeteksi lunas oleh sistem, saldo langsung bertambah otomatis!',
-                    renderAnim: () => `
-                        <div class="relative flex items-center justify-center">
-                            <span class="gpu-layer anim-soft-halo absolute w-14 h-14 bg-neoGreen border-2 border-black"></span>
-                            <div class="gpu-layer anim-wallet-hop relative">
-                                <svg class="w-16 h-16" viewBox="0 0 64 64" fill="none">
-                                    <rect x="13" y="13" width="42" height="42" fill="#000"/>
-                                    <rect x="10" y="10" width="42" height="42" fill="#2CE875" stroke="#000" stroke-width="3"/>
-                                    <path d="M21 31L28 38L42 23" stroke="#000" stroke-width="4" stroke-linecap="square"/>
-                                </svg>
-                            </div>
-                        </div>
-                    `
-                }
-            ],
-            v3: [
-                {
-                    title: 'Pilih Metode QRIS V3',
-                    desc: 'Pilih gateway QRIS V3, isi nominal deposit & nomor WhatsApp aktif Anda.',
-                    renderAnim: () => `
-                        <div class="gpu-layer anim-smooth-float flex items-center justify-center">
-                            <svg class="w-16 h-16" viewBox="0 0 64 64" fill="none">
-                                <rect x="13" y="11" width="42" height="44" fill="#000"/>
-                                <rect x="10" y="8" width="42" height="44" fill="#FFDF4F" stroke="#000" stroke-width="3"/>
-                                <path d="M34 15L21 32H31L28 45L41 28H31L34 15Z" fill="#1AE5FF" stroke="#000" stroke-width="2.5" stroke-linejoin="round"/>
-                            </svg>
-                        </div>
-                    `
-                },
-                {
-                    title: 'Scan QRIS Instan di Layar',
-                    desc: 'Scan kode QRIS dengan e-Wallet atau Mobile Banking dan selesaikan pembayaran.',
-                    renderAnim: () => `
-                        <div class="relative w-16 h-16 bg-white border-[2.5px] border-black flex items-center justify-center shadow-[3px_3px_0px_#000]">
-                            <svg class="w-11 h-11" viewBox="0 0 44 44" fill="none" shape-rendering="crispEdges">
-                                <rect x="4" y="4" width="14" height="14" stroke="#000" stroke-width="3" fill="#1AE5FF"/>
-                                <rect x="9" y="9" width="4" height="4" fill="#000"/>
-                                <rect x="26" y="4" width="14" height="14" stroke="#000" stroke-width="3" fill="#D896FF"/>
-                                <rect x="31" y="9" width="4" height="4" fill="#000"/>
-                                <rect x="4" y="26" width="14" height="14" stroke="#000" stroke-width="3" fill="#FFDF4F"/>
-                                <rect x="9" y="31" width="4" height="4" fill="#000"/>
-                                <rect x="25" y="25" width="6" height="6" fill="#000"/>
-                                <rect x="34" y="33" width="6" height="7" fill="#000"/>
-                            </svg>
-                            <div class="gpu-layer anim-laser-sweep absolute top-2 left-1 right-1 h-1 bg-neoCyan border-y border-black"></div>
-                        </div>
-                    `
-                },
-                {
-                    title: 'Cek Otomatis (Tanpa Upload)',
-                    desc: 'Tidak perlu upload bukti! Sistem gateway mendeteksi pembayaran Anda secara real-time.',
-                    renderAnim: () => `
-                        <div class="w-16 h-16 bg-neoCyan border-[2.5px] border-black flex items-center justify-center shadow-[3px_3px_0px_#000]">
-                            <svg class="w-11 h-11 gpu-layer anim-smooth-spin" viewBox="0 0 44 44" fill="none">
-                                <path d="M22 7C13.7 7 7 13.7 7 22C7 25.4 8.1 28.5 10 31" stroke="#000" stroke-width="3.5" stroke-linecap="square"/>
-                                <path d="M22 37C30.3 37 37 30.3 37 22C37 18.6 35.9 15.5 34 13" stroke="#000" stroke-width="3.5" stroke-linecap="square"/>
-                                <path d="M18 3L24 7L18 11" fill="#000"/>
-                                <path d="M26 41L20 37L26 33" fill="#000"/>
-                            </svg>
-                        </div>
-                    `
-                },
-                {
-                    title: 'Lunas & Saldo Langsung Masuk',
-                    desc: 'Begitu terdeteksi lunas oleh sistem, saldo langsung bertambah otomatis!',
+                    desc: 'Setelah pembayaran dikonfirmasi oleh gateway, saldo akan ditambahkan secara otomatis ke akun Anda.',
                     renderAnim: () => `
                         <div class="relative flex items-center justify-center">
                             <span class="gpu-layer anim-soft-halo absolute w-14 h-14 bg-neoGreen border-2 border-black"></span>
@@ -1327,74 +1075,33 @@
             return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
         }
 
-        function calculateDepositFeeClient(amount, version) {
-            const nominal = Number(amount) || 0;
-            if (nominal <= 0) {
-                return { fee: 0, label: (version === 'v2' || version === 'v3') ? '+0.7% + Rp 250' : '+0.7% + Rp 290' };
-            }
-            if (nominal >= 150000) {
-                return {
-                    fee: Math.ceil((nominal * 95) / 10000),
-                    label: '+0.95% FLAT'
-                };
-            }
-            const flat = (version === 'v2' || version === 'v3') ? 250 : 290;
-            return {
-                fee: Math.ceil((nominal * 70) / 10000) + flat,
-                label: `+0.7% + Rp ${flat}`
-            };
+        function calculateDepositFeeClient(amount) {
+            return { fee: 0, label: 'DITANGGUNG MERCHANT' };
         }
 
         function updateSubtotalSummary() {
-            const rawVal = Number(document.getElementById('depositAmountInput').value) || 0;
-            const gatewayTagEl = document.getElementById('subtotalGatewayTag');
-            const methodNameEl = document.getElementById('subtotalMethodName');
-            const baseAmountEl = document.getElementById('subtotalBaseAmount');
-            const rateHighlightEl = document.getElementById('subtotalRateHighlight');
-            const extraAmountEl = document.getElementById('subtotalExtraAmount');
-            const grandTotalEl = document.getElementById('subtotalGrandTotal');
-
-            const calc = calculateDepositFeeClient(rawVal, selectedQrisMethod);
-            const totalPay = rawVal + calc.fee;
-
-            baseAmountEl.innerText = formatRupiah(rawVal);
-            rateHighlightEl.innerText = calc.label;
-            extraAmountEl.innerText = formatRupiah(calc.fee);
-            grandTotalEl.innerText = formatRupiah(totalPay);
-
-            if (selectedQrisMethod === 'v2') {
-                gatewayTagEl.innerText = 'QRIS V2';
-                gatewayTagEl.className = 'bg-neoCyan text-black font-cyber font-extrabold text-[10px] px-2 py-0.5 uppercase';
-                methodNameEl.innerText = 'QRIS V2';
-                rateHighlightEl.className = 'bg-neoGreen border-2 border-black text-black font-cyber font-black text-[10px] px-2 py-0.5 shadow-[1px_1px_0px_#000]';
-            } else if (selectedQrisMethod === 'v3') {
-                gatewayTagEl.innerText = 'QRIS V3';
-                gatewayTagEl.className = 'bg-neoPurple text-black font-cyber font-extrabold text-[10px] px-2 py-0.5 uppercase';
-                methodNameEl.innerText = 'QRIS V3';
-                rateHighlightEl.className = 'bg-neoPurple border-2 border-black text-black font-cyber font-black text-[10px] px-2 py-0.5 shadow-[1px_1px_0px_#000]';
-            } else {
-                gatewayTagEl.innerText = 'QRIS V1';
-                gatewayTagEl.className = 'bg-neoPurple text-black font-cyber font-extrabold text-[10px] px-2 py-0.5 uppercase';
-                methodNameEl.innerText = 'QRIS V1';
-                rateHighlightEl.className = 'bg-neoPurple border-2 border-black text-black font-cyber font-black text-[10px] px-2 py-0.5 shadow-[1px_1px_0px_#000]';
-            }
+            const amount = Math.max(0, Number(document.getElementById('depositAmountInput').value) || 0);
+            document.getElementById('subtotalGatewayTag').innerText = 'QRIS';
+            document.getElementById('subtotalMethodName').innerText = 'QRIS';
+            document.getElementById('subtotalBaseAmount').innerText = formatRupiah(amount);
+            document.getElementById('subtotalRateHighlight').innerText = 'DITANGGUNG MERCHANT';
+            document.getElementById('subtotalExtraAmount').innerText = formatRupiah(0);
+            document.getElementById('subtotalGrandTotal').innerText = formatRupiah(amount);
         }
 
         /* =========================================================
            TUTORIAL CAROUSEL OTOMATIS & TOUCH SWIPE
            ========================================================= */
         function renderTutorialSlide(direction = 'right') {
-            const steps = TUTORIAL_DATA[selectedQrisMethod] || TUTORIAL_DATA.v2;
+            const steps = TUTORIAL_DATA.qris;
             const step = steps[currentTutorialStep] || steps[0];
 
             const modeBadge = document.getElementById('tutorialModeBadge');
-            modeBadge.innerText = selectedQrisMethod === 'v3' ? 'PANDUAN QRIS V3' : selectedQrisMethod === 'v2' ? 'PANDUAN QRIS V2' : 'PANDUAN QRIS V1';
+            modeBadge.innerText = 'PANDUAN PEMBAYARAN QRIS';
 
             const stepTag = document.getElementById('tutorialStepTag');
             stepTag.innerText = `LANGKAH ${currentTutorialStep + 1}/4`;
-            stepTag.className = selectedQrisMethod === 'v2'
-                ? 'bg-neoCyan border-2 border-black text-black font-cyber font-black text-[10px] px-2 py-0.5 uppercase'
-                : 'bg-neoPurple border-2 border-black text-black font-cyber font-black text-[10px] px-2 py-0.5 uppercase';
+            stepTag.className = 'bg-neoCyan border-2 border-black text-black font-cyber font-black text-[10px] px-2 py-0.5 uppercase';
 
             document.getElementById('tutorialStepTitle').innerText = step.title;
             document.getElementById('tutorialStepDesc').innerText = step.desc;
@@ -1753,23 +1460,6 @@
         /* =========================================================
            LOGIKA FORM DEPOSIT & MODAL
            ========================================================= */
-        function selectQrisMethod(method) {
-            selectedQrisMethod = ['v1', 'v2', 'v3'].includes(method) ? method : 'v2';
-            const btnV1 = document.getElementById('btnMethodQrisV1');
-            const btnV2 = document.getElementById('btnMethodQrisV2');
-            const btnV3 = document.getElementById('btnMethodQrisV3');
-            const submitLabel = document.getElementById('btnSubmitLabel');
-
-            [btnV1, btnV2, btnV3].forEach(btn => btn?.classList.remove('active'));
-            const activeButton = selectedQrisMethod === 'v1' ? btnV1 : selectedQrisMethod === 'v3' ? btnV3 : btnV2;
-            activeButton?.classList.add('active');
-            submitLabel.innerText = `LANJUTKAN PEMBAYARAN QRIS ${selectedQrisMethod.toUpperCase()}`;
-
-            currentTutorialStep = 0;
-            renderTutorialSlide('right');
-            startTutorialAutoSlide();
-            updateSubtotalSummary();
-        }
 
         function selectNominal(amount, btnEl) {
             document.getElementById('depositAmountInput').value = amount;
@@ -1832,18 +1522,12 @@
                     if (['lunas', 'paid', 'success', 'settlement', 'settled'].includes(st)) {
                         badgeClass = 'bg-neoGreen text-black';
                         badgeText = 'LUNAS';
-                    } else if (st === 'waiting_verification') {
-                        badgeClass = 'bg-neoCyan text-black';
-                        badgeText = 'VERIFIKASI ADMIN';
                     } else if (['expired', 'cancelled', 'failed'].includes(st)) {
                         badgeClass = 'bg-neoPink text-white';
                         badgeText = st === 'cancelled' ? 'DIBATALKAN' : 'KEDALUWARSA';
                     }
 
-                    const isV3 = String(trx.paymentMethod || '').toUpperCase().includes('V3') || String(trx.orderId || '').startsWith('QRV3-');
-                    const isV2 = String(trx.paymentMethod || '').toUpperCase().includes('V2') || String(trx.orderId || '').startsWith('QRV2-');
-                    const verTag = isV3 ? 'QRIS V3' : isV2 ? 'QRIS V2' : 'QRIS V1';
-                    const canResume = (st === 'pending' || st === 'waiting_verification');
+                            const canResume = st === 'pending';
 
                     return `
                         <div class="bg-white border-[2.5px] border-black p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-[4px_4px_0px_#000]">
@@ -1924,11 +1608,11 @@
             const amount = Number(document.getElementById('depositAmountInput').value);
             const customerPhone = document.getElementById('depositPhoneInput').value.trim();
 
-            if (!amount || amount < 1000) {
+            if (!Number.isSafeInteger(amount) || amount < 1000 || amount > 10000000) {
                 return Swal.fire({
                     icon: 'warning',
                     title: 'Nominal Tidak Valid',
-                    text: 'Minimal deposit adalah Rp 1.000.',
+                    text: 'Nominal deposit harus berupa bilangan bulat antara Rp1.000 dan Rp10.000.000.',
                     customClass: { popup: 'cyber-swal' }
                 });
             }
@@ -1942,11 +1626,11 @@
                 });
             }
 
-            const endpoint = selectedQrisMethod === 'v2' ? '/api/deposit-qrisv2' : selectedQrisMethod === 'v3' ? '/api/deposit-qrisv3' : '/api/deposit';
+            const endpoint = '/api/deposit/qris';
 
             Swal.fire({
                 title: 'MEMBUAT QRIS...',
-                text: 'Menyiapkan kode QRIS pembayaran',
+                text: 'Menyiapkan invoice QRIS resmi untuk pembayaran Anda.',
                 allowOutsideClick: false,
                 scrollbarPadding: false,
                 didOpen: () => { Swal.showLoading(); },
@@ -1963,10 +1647,14 @@
                 Swal.close();
 
                 if (!data.status || !data.data) {
+                    const cooldown = Number(data.rate_limit?.cooldown_seconds || 0);
+                    const errorText = data.error_code === 'RATE_LIMIT_EXCEEDED'
+                        ? `Batas pembuatan/pemeriksaan invoice telah tercapai. Silakan coba lagi dalam ${cooldown || 90} detik.`
+                        : (data.message || 'Terjadi kesalahan saat memproses deposit.');
                     return Swal.fire({
                         icon: 'error',
-                        title: 'Gagal Membuat Deposit',
-                        text: data.message || 'Terjadi kesalahan saat memproses deposit.',
+                        title: data.error_code === 'RATE_LIMIT_EXCEEDED' ? 'Batas Permintaan Tercapai' : 'Gagal Membuat Deposit',
+                        text: errorText,
                         customClass: { popup: 'cyber-swal' }
                     });
                 }
@@ -1974,12 +1662,11 @@
                 isDepositAlertShown = false;
                 activeDepositOrder = {
                     ...data.data,
-                    qrisVersion: data.data.qrisVersion || selectedQrisMethod,
-                    paymentMethod: data.data.paymentMethod || (selectedQrisMethod === 'v3' ? 'QRIS V3' : selectedQrisMethod === 'v2' ? 'QRIS V2' : 'QRIS V1'),
+                    paymentMethod: 'QRIS',
                     depositAmount: data.data.depositAmount || data.data.itemDetails?.harga || amount,
                     payment: data.data.payment || {
                         qrString: data.data.paymentNumber || '',
-                        qrImageUrl: data.data.qrImageUrl || ''
+                        paymentUrl: data.data.paymentUrl || ''
                     }
                 };
                 localStorage.setItem('active_deposit_order_id', data.data.orderId);
@@ -1997,76 +1684,21 @@
             }
         }
 
-        function setV2UploadViewState(isWaitingAdmin) {
-            const formBox = document.getElementById('v2UploadFormContainer');
-            const waitBox = document.getElementById('v2WaitingAdminContainer');
-            const badge = document.getElementById('proofUploadStatusBadge');
-
-            if (isWaitingAdmin) {
-                formBox.classList.add('hidden');
-                waitBox.classList.remove('hidden');
-                badge.innerText = 'MENUNGGU ADMIN';
-                badge.className = 'text-[10px] font-extrabold bg-neoCyan border border-black px-2 py-0.5';
-            } else {
-                formBox.classList.remove('hidden');
-                waitBox.classList.add('hidden');
-                badge.innerText = 'WAJIB';
-                badge.className = 'text-[10px] font-extrabold bg-white border border-black px-2 py-0.5';
-            }
-        }
-
-        function isQrisV2Transaction(trx = {}) {
-            const version = String(trx.qrisVersion || trx.qris_version || '').toLowerCase();
-            const method = String(trx.paymentMethod || trx.payment_method || '').toLowerCase();
-            const orderId = String(trx.orderId || trx.order_id || '');
-            return version === 'v2' || method.includes('v2') || orderId.toUpperCase().startsWith('QRV2-');
-        }
-
-        function isQrisV3Transaction(trx = {}) {
-            const version = String(trx.qrisVersion || trx.qris_version || '').toLowerCase();
-            const method = String(trx.paymentMethod || trx.payment_method || '').toLowerCase();
-            const orderId = String(trx.orderId || trx.order_id || '');
-            return version === 'v3' || method.includes('v3') || orderId.toUpperCase().startsWith('QRV3-');
-        }
 
         function configureModalForTransaction(trx) {
-            const isV2 = isQrisV2Transaction(trx);
-            const isV3 = isQrisV3Transaction(trx);
-            // Render QRIS dari string data, bukan URL image gateway.
             const qrString = trx.payment?.qrString || trx.paymentNumber || trx.qrString || '';
-            const qrImageUrl = trx.payment?.qrImageUrl || trx.qrImageUrl || '';
+            const paymentUrl = trx.payment?.paymentUrl || trx.paymentUrl || '';
+            const depositAmount = Number(trx.itemDetails?.harga || trx.depositAmount || trx.amount || 0);
 
-            document.getElementById('modalTitleVersion').innerText = `INVOICE // QRIS ${isV3 ? 'V3' : isV2 ? 'V2' : 'V1'}`;
-            document.getElementById('modalOrderId').innerText = trx.orderId;
+            document.getElementById('modalTitleVersion').innerText = 'INVOICE PEMBAYARAN QRIS';
+            document.getElementById('modalOrderId').innerText = trx.orderId || '-';
             document.getElementById('modalAmountDisplay').innerText = formatRupiah(trx.amount);
-
-            const baseSaldo = trx.itemDetails?.harga || trx.depositAmount || trx.amount;
-            document.getElementById('modalSubAmountInfo').innerText = `Saldo masuk: ${formatRupiah(baseSaldo)}`;
-
-            const feeInfo = calculateDepositFeeClient(baseSaldo, isV3 ? 'v3' : isV2 ? 'v2' : 'v1');
+            document.getElementById('modalSubAmountInfo').innerText = `Saldo masuk: ${formatRupiah(depositAmount)}`;
             const cardBadge = document.getElementById('modalCardBadge');
-            cardBadge.innerText = `QRIS ${isV3 ? 'V3' : isV2 ? 'V2' : 'V1'} • ${feeInfo.label}`;
-            cardBadge.className = isV3
-                ? 'text-[10px] font-mono font-extrabold bg-neoPurple text-black px-2 py-0.5 border border-black'
-                : isV2
-                    ? 'text-[10px] font-mono font-extrabold bg-neoCyan text-black px-2 py-0.5 border border-black'
-                    : 'text-[10px] font-mono font-extrabold bg-neoYellow text-black px-2 py-0.5 border border-black';
+            cardBadge.innerText = 'QRIS • VERIFIKASI OTOMATIS';
+            cardBadge.className = 'text-[10px] font-mono font-extrabold bg-neoCyan text-black px-2 py-0.5 border border-black';
 
-            document.getElementById('paymentProofInput').value = '';
-            document.getElementById('proofPreviewWrapper').classList.add('hidden');
-            document.getElementById('dropzoneDefaultPrompt').classList.remove('hidden');
-            document.getElementById('proofPreviewImg').src = '';
-
-            if (isV2) {
-                document.getElementById('v2ProofUploadSection').classList.remove('hidden');
-                document.getElementById('v1AutoCheckSection').classList.add('hidden');
-                const alreadySent = Boolean(trx.proofUploaded || trx.proofImage || (trx.status || '').toLowerCase() === 'waiting_verification');
-                setV2UploadViewState(alreadySent);
-            } else {
-                document.getElementById('v2ProofUploadSection').classList.add('hidden');
-                document.getElementById('v1AutoCheckSection').classList.remove('hidden');
-            }
-
+            document.getElementById('autoPaymentStatusSection').classList.remove('hidden');
             const qrContainer = document.getElementById('modalQrContainer');
             qrContainer.innerHTML = '';
             const renderQrFromString = (text) => {
@@ -2082,53 +1714,11 @@
             };
             if (qrString) {
                 renderQrFromString(qrString);
-            } else if (qrImageUrl) {
-                // Gambar gateway diambil lewat proxy same-origin supaya tidak memblokir export canvas,
-                // lalu di-decode jadi string QRIS agar tampil sama seperti QRIS V1 & V2.
-                const proxyUrl = `/api/deposit-qrisv3/${encodeURIComponent(trx.orderId)}/qr-image`;
-                const orderAtRender = trx.orderId;
-                qrContainer.innerHTML = '<p class="text-xs font-bold text-black text-center">Memuat QRIS...</p>';
-                (async () => {
-                    try {
-                        const res = await fetch(proxyUrl, { credentials: 'same-origin' });
-                        if (!res.ok) throw new Error('HTTP ' + res.status);
-                        const bitmapUrl = URL.createObjectURL(await res.blob());
-                        const img = await new Promise((resolve, reject) => {
-                            const i = new Image();
-                            i.onload = () => resolve(i);
-                            i.onerror = () => reject(new Error('img load'));
-                            i.src = bitmapUrl;
-                        });
-                        if (activeDepositOrder && activeDepositOrder.orderId !== orderAtRender) return;
-
-                        let decoded = null;
-                        try {
-                            const c = document.createElement('canvas');
-                            c.width = img.naturalWidth; c.height = img.naturalHeight;
-                            const cx = c.getContext('2d', { willReadFrequently: true });
-                            cx.drawImage(img, 0, 0);
-                            const data = cx.getImageData(0, 0, c.width, c.height);
-                            const code = window.jsQR && jsQR(data.data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
-                            if (code && code.data && /^000201/.test(code.data)) decoded = code.data;
-                        } catch (e) { console.warn('Decode QR gagal:', e); }
-
-                        if (decoded) {
-                            URL.revokeObjectURL(bitmapUrl);
-                            renderQrFromString(decoded);
-                        } else {
-                            // Fallback: tampilkan gambar same-origin (tetap bisa diunduh)
-                            img.alt = 'QRIS';
-                            img.className = 'w-[210px] h-[210px] object-contain';
-                            qrContainer.innerHTML = '';
-                            qrContainer.appendChild(img);
-                        }
-                    } catch (e) {
-                        console.error('Gagal memuat QR V3:', e);
-                        qrContainer.innerHTML = '<p class="text-xs font-bold text-neoPink text-center">Gambar QRIS gagal dimuat.<br>Tutup lalu buat deposit ulang.</p>';
-                    }
-                })();
+            } else if (paymentUrl) {
+                const safeUrl = String(paymentUrl).replace(/["'<>]/g, '');
+                qrContainer.innerHTML = `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="neo-btn-rect bg-neoYellow text-black font-cyber font-extrabold text-xs px-4 py-3 block text-center">BUKA HALAMAN PEMBAYARAN QRIS</a>`;
             } else {
-                qrContainer.innerHTML = '<p class="text-xs font-bold text-neoPink">Kode QRIS tidak tersedia</p>';
+                qrContainer.innerHTML = '<p class="text-xs font-bold text-neoPink">Kode QRIS tidak tersedia. Silakan buat invoice baru.</p>';
             }
 
             startDepositTimers(trx.expiredAt);
@@ -2138,7 +1728,7 @@
             if (depositCountdownInterval) clearInterval(depositCountdownInterval);
             if (depositPollingInterval) clearInterval(depositPollingInterval);
 
-            const targetTime = expiredAtStr ? new Date(expiredAtStr).getTime() : (Date.now() + 30 * 60 * 1000);
+            const targetTime = expiredAtStr ? new Date(expiredAtStr).getTime() : (Date.now() + 15 * 60 * 1000);
 
             const updateCountdownTick = () => {
                 const diff = targetTime - Date.now();
@@ -2157,9 +1747,8 @@
             updateCountdownTick();
             depositCountdownInterval = setInterval(updateCountdownTick, 1000);
 
-            // QRIS V3 di-poll tiap 25 detik agar hemat kuota harian ArulzXD Pay (100 req/hari pada plan free)
-            const isV3 = isQrisV3Transaction(activeDepositOrder || {});
-            const pollMs = isV3 ? 25000 : 12000;
+            // Selaras dengan batas provider: maksimal 2 request dalam 90 detik.
+            const pollMs = 50000;
 
             depositPollingInterval = setInterval(() => {
                 if (!document.hidden && !isDepositAlertShown && activeDepositOrder) {
@@ -2192,8 +1781,7 @@
                         ...(activeDepositOrder || {}),
                         ...(json.data || {})
                     };
-                    const paidIsV2 = isQrisV2Transaction(paidTransaction);
-                    const paidIsV3 = isQrisV3Transaction(paidTransaction);
+                    
 
                     if (depositCountdownInterval) clearInterval(depositCountdownInterval);
                     if (depositPollingInterval) clearInterval(depositPollingInterval);
@@ -2207,11 +1795,7 @@
                     Swal.fire({
                         icon: 'success',
                         title: 'DEPOSIT BERHASIL!',
-                        text: paidIsV3
-                            ? 'Pembayaran QRIS V3 berhasil diverifikasi otomatis. Saldo telah ditambahkan ke akun Anda.'
-                            : paidIsV2
-                                ? 'Pembayaran QRIS V2 berhasil diverifikasi. Saldo telah otomatis ditambahkan ke akun Anda.'
-                                : 'Pembayaran QRIS V1 berhasil dikonfirmasi. Saldo telah otomatis ditambahkan ke akun Anda.',
+                        text: 'Pembayaran QRIS berhasil diverifikasi otomatis. Saldo telah ditambahkan ke akun Anda.',
                         confirmButtonText: 'MANTAP',
                         customClass: { popup: 'cyber-swal' }
                     });
@@ -2234,120 +1818,15 @@
                         customClass: { popup: 'cyber-swal' }
                     });
                 } else if (showAlertIfPending) {
-                    const isWaitingAdmin = st === 'waiting_verification';
                     Swal.fire({
                         icon: 'info',
-                        title: isWaitingAdmin ? 'Menunggu Konfirmasi Admin' : 'Menunggu Pembayaran',
-                        text: isWaitingAdmin
-                            ? 'Bukti transfer sudah diterima. Admin sedang memverifikasi pembayaran Anda.'
-                            : 'Sistem belum mendeteksi pembayaran masuk. Silakan selesaikan transfer terlebih dahulu.',
+                        title: 'Menunggu Pembayaran',
+                        text: 'Pembayaran belum terkonfirmasi. Selesaikan pembayaran melalui invoice QRIS yang ditampilkan.',
                         customClass: { popup: 'cyber-swal' }
                     });
                 }
             } catch (e) {
                 console.error('Polling status error:', e);
-            }
-        }
-
-        /* =========================================================
-           DRAG & DROP + PREVIEW BUKTI TRANSFER
-           ========================================================= */
-        function handleProofDragOver(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            document.getElementById('proofDropzoneArea').classList.add('drag-over');
-        }
-
-        function handleProofDragLeave(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            document.getElementById('proofDropzoneArea').classList.remove('drag-over');
-        }
-
-        function handleProofDrop(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            const zone = document.getElementById('proofDropzoneArea');
-            zone.classList.remove('drag-over');
-
-            const files = e.dataTransfer?.files;
-            if (files && files.length > 0) {
-                const fileInput = document.getElementById('paymentProofInput');
-                const dt = new DataTransfer();
-                dt.items.add(files[0]);
-                fileInput.files = dt.files;
-                previewProofImage(fileInput);
-            }
-        }
-
-        function previewProofImage(input) {
-            const file = input.files && input.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                document.getElementById('proofPreviewImg').src = e.target.result;
-                document.getElementById('proofFileNameLabel').innerText = file.name;
-                document.getElementById('dropzoneDefaultPrompt').classList.add('hidden');
-                document.getElementById('proofPreviewWrapper').classList.remove('hidden');
-            };
-            reader.readAsDataURL(file);
-        }
-
-        async function submitPaymentProof() {
-            if (!activeDepositOrder || !activeDepositOrder.orderId) return;
-            const fileInput = document.getElementById('paymentProofInput');
-            const file = fileInput.files && fileInput.files[0];
-
-            if (!file) {
-                return Swal.fire({
-                    icon: 'warning',
-                    title: 'Pilih Gambar Bukti',
-                    text: 'Silakan pilih foto/screenshot bukti transfer terlebih dahulu.',
-                    customClass: { popup: 'cyber-swal' }
-                });
-            }
-
-            const btn = document.getElementById('btnSubmitProof');
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> MENGIRIM BUKTI KE ADMIN...';
-
-            try {
-                const formData = new FormData();
-                formData.append('proofImage', file);
-
-                const res = await fetch(`/api/deposit-qrisv2/${encodeURIComponent(activeDepositOrder.orderId)}/upload-proof`, {
-                    method: 'POST',
-                    body: formData
-                });
-                const json = await res.json();
-
-                if (!json.status) {
-                    throw new Error(json.message || 'Gagal mengunggah bukti pembayaran.');
-                }
-
-                activeDepositOrder.status = 'waiting_verification';
-                activeDepositOrder.proofUploaded = true;
-                setV2UploadViewState(true);
-                loadDepositHistory();
-
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Bukti Berhasil Dikirim!',
-                    text: 'Bukti pembayaran Anda sedang dicek oleh Admin. Mohon tunggu konfirmasi.',
-                    timer: 2600,
-                    showConfirmButton: false,
-                    customClass: { popup: 'cyber-swal' }
-                });
-            } catch (err) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Gagal Upload Bukti',
-                    text: err.message || 'Terjadi kesalahan saat mengunggah bukti.',
-                    customClass: { popup: 'cyber-swal' }
-                });
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> KIRIM BUKTI PEMBAYARAN KE ADMIN';
             }
         }
 
@@ -2367,10 +1846,7 @@
 
             if (!confirmRes.isConfirmed) return;
 
-            const isV2 = (activeDepositOrder.qrisVersion === 'v2' || activeDepositOrder.paymentMethod === 'QRIS V2' || String(activeDepositOrder.orderId).startsWith('QRV2-'));
-            const cancelEndpoint = isV2
-                ? `/api/deposit-qrisv2/${encodeURIComponent(activeDepositOrder.orderId)}/cancel`
-                : `/transactions/${encodeURIComponent(activeDepositOrder.orderId)}/cancel`;
+            const cancelEndpoint = `/transactions/${encodeURIComponent(activeDepositOrder.orderId)}/cancel`;
 
             try {
                 const res = await fetch(cancelEndpoint, {
@@ -2449,9 +1925,7 @@
             const totalAmount = Number(activeDepositOrder?.amount || 0);
             const baseSaldo = Number(activeDepositOrder?.itemDetails?.harga || activeDepositOrder?.depositAmount || totalAmount);
             const feeAmount = Math.max(0, totalAmount - baseSaldo);
-            const isV2 = isQrisV2Transaction(activeDepositOrder || { orderId });
-            const isV3 = isQrisV3Transaction(activeDepositOrder || { orderId });
-            const versionLabel = isV3 ? 'QRIS V3 • ARULZXD PAY' : isV2 ? 'QRIS V2 • VERIFIED' : 'QRIS V1 • INSTAN';
+            const versionLabel = 'QRIS • ARULZXD STORE';
 
             // Helper merender string SVG ke HTMLImageElement beresolusi tinggi
             function loadSvgImage(svgMarkup) {
@@ -2653,7 +2127,7 @@
             drawNeoRect(cardX + 130, cardY + 34, 30, 30, '#2CE875', 0, 5);
 
             // Badge Versi Gateway
-            drawNeoRect(cardX + cardW - 375, cardY + 26, 332, 54, isV2 ? '#1AE5FF' : '#D896FF', 7, 5);
+            drawNeoRect(cardX + cardW - 375, cardY + 26, 332, 54, '#1AE5FF', 7, 5);
             ctx.fillStyle = '#000000';
             ctx.font = '900 24px "Space Grotesk", sans-serif';
             ctx.textAlign = 'center';
@@ -2840,7 +2314,7 @@
             ctx.fillStyle = '#FFDF4F';
             ctx.font = '800 25px monospace';
             ctx.textAlign = 'center';
-            ctx.fillText('https://www.shoparulzxd.biz.id   •   Simpan bukti transfer untuk verifikasi', W / 2, footerBarY + 51);
+            ctx.fillText('https://www.shoparulzxd.biz.id   •   Simpan invoice sebagai referensi pembayaran', W / 2, footerBarY + 51);
 
             /* ---------------------------------------------------------
                7. EKSPOR PNG ULTRA HD
@@ -2901,7 +2375,7 @@
                     return;
                 }
                 const st = (json.data.status || '').toLowerCase();
-                if (st === 'pending' || st === 'waiting_verification') {
+                if (st === 'pending') {
                     isDepositAlertShown = false;
                     activeDepositOrder = json.data;
                     configureModalForTransaction(json.data);
