@@ -1693,7 +1693,10 @@
             document.getElementById('modalTitleVersion').innerText = 'INVOICE PEMBAYARAN QRIS';
             document.getElementById('modalOrderId').innerText = trx.orderId || '-';
             document.getElementById('modalAmountDisplay').innerText = formatRupiah(trx.amount);
-            document.getElementById('modalSubAmountInfo').innerText = `Saldo masuk: ${formatRupiah(depositAmount)}`;
+            const gatewayFee = Number(trx.feeAmount ?? trx.gatewayFeeAmount ?? trx.itemDetails?.fee ?? 0) || 0;
+            const feePayer = String(trx.feePayer || trx.gatewayFeePayer || trx.itemDetails?.feePayer || 'merchant').toLowerCase();
+            document.getElementById('modalSubAmountInfo').innerText =
+                `Saldo masuk: ${formatRupiah(depositAmount)} • Biaya layanan: ${formatRupiah(gatewayFee)}${feePayer === 'merchant' ? ' (ditanggung merchant)' : ''}`;
             const cardBadge = document.getElementById('modalCardBadge');
             cardBadge.innerText = 'QRIS • VERIFIKASI OTOMATIS';
             cardBadge.className = 'text-[10px] font-mono font-extrabold bg-neoCyan text-black px-2 py-0.5 border border-black';
@@ -1924,7 +1927,8 @@
             const orderId = activeDepositOrder?.orderId || 'QRIS-DEPOSIT';
             const totalAmount = Number(activeDepositOrder?.amount || 0);
             const baseSaldo = Number(activeDepositOrder?.itemDetails?.harga || activeDepositOrder?.depositAmount || totalAmount);
-            const feeAmount = Math.max(0, totalAmount - baseSaldo);
+            // Biaya layanan mengikuti fee_amount dari gateway.
+            const feeAmount = Number(activeDepositOrder?.feeAmount ?? activeDepositOrder?.gatewayFeeAmount ?? activeDepositOrder?.itemDetails?.fee ?? Math.max(0, totalAmount - baseSaldo)) || 0;
             const versionLabel = 'QRIS • ARULZXD STORE';
 
             // Helper merender string SVG ke HTMLImageElement beresolusi tinggi
