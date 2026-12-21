@@ -495,7 +495,7 @@ async function reserveAxpApiSlot() {
             } },
             { $unset: '_allowRequest' }
         ],
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after', updatePipeline: true }
     );
 
     const timestamps = (record?.timestamps || []).map(value => new Date(value));
